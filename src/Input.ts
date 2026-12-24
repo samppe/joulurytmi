@@ -25,6 +25,8 @@ export interface InputActions {
   onTogglePause(): void;
   /** Does the same as the button that leads to the song menu. */
   onMenuKey(): void;
+  /** Turns the vocals of the metal songs on or off in the song menu. */
+  onVocalsKey(): void;
   /** Moves up (-1) or down (1) in a list. */
   onMove(change: number): void;
 }
@@ -41,11 +43,12 @@ const STRUM_KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down'
 const CHORD_KEYS: Record<string, ChordButton> = { KeyD: 'first', KeyF: 'second' };
 const PAUSE_KEYS = ['Escape', 'KeyP'];
 const MENU_KEY = 'KeyB';
+const VOCALS_KEY = 'KeyL';
 const LONGEST_BELIEVABLE_DELAY_MS = 150;
 
 export function listenForInput(actions: InputActions) {
   const { onTap, onDrag, onRelease, onLaneKey, onStrumKey, onChordKey } = actions;
-  const { onConfirm, onTogglePause, onMenuKey, onMove } = actions;
+  const { onConfirm, onTogglePause, onMenuKey, onVocalsKey, onMove } = actions;
   addEventListener('pointerdown', (event) => {
     if (event.button === 0) onTap(timestampOf(event), positionOf(event), event.pointerId);
   });
@@ -67,6 +70,7 @@ export function listenForInput(actions: InputActions) {
     if (event.repeat) return;
     if (PAUSE_KEYS.includes(event.code)) onTogglePause();
     if (event.code === MENU_KEY) onMenuKey();
+    if (event.code === VOCALS_KEY) onVocalsKey();
     if (event.code in STRUM_KEYS) onStrumKey(timestampOf(event), STRUM_KEYS[event.code]);
     if (event.code in CHORD_KEYS) onChordKey(timestampOf(event), CHORD_KEYS[event.code], true);
     if (event.code in LANE_KEYS) onLaneKey(timestampOf(event), LANE_KEYS[event.code]);

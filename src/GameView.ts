@@ -48,6 +48,8 @@ export interface MenuSong {
 export interface MenuView {
   readonly songs: readonly MenuSong[];
   readonly selectedIndex: number;
+  /** The choice that is shown on the page of the metal songs. */
+  readonly hasMetalVocals: boolean;
 }
 
 /** The end of the whole show. */

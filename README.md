@@ -5,7 +5,8 @@ repeat its rhythm by tapping the screen, and the tree gets an ornament for every
 
 After five songs the show turns into winter metal, and the game changes too: notes come down two
 lanes, and you press the left and right button with your thumbs. On a keyboard, use the arrow keys
-or F and J. Santa growls and the elf sings, whether or not you hit the notes.
+or F and J. Santa can growl and the elf
+sing along: turn the vocals and their words on below the metal songs in the song menu, or with L.
 
 After five metal songs the ice breaks and it is Midsummer. Now you strum: swipe up or down anywhere on
 the screen when an arrow reaches the strings, and hold a chord button with your left thumb. On a
@@ -55,6 +56,7 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 - **`rules/stars.ts`** turns the result of any kind of song into stars.
 - **`Progress.ts`** remembers the best results in the browser's `localStorage`. They are stored by the
   title of the song, so changing a title loses its record.
+- **`Settings.ts`** remembers whether the vocals of the metal songs are on. They are off at first.
 - **`Game.ts`** moves between the title, the song menu, the songs, the results, the transformations
   and the ending, and passes the events on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
@@ -135,6 +137,7 @@ These songs are in `src/songs/metal/`. A song is a list of sections, each with i
 - `vocals` has the lines of the section one after another, without repeating. `santa` growls, `elf`
   sings, `both` is for the two of them and `rest(1)` is one bar without words. The words and the
   rhythm are written like in the first songs, but a line can last several bars.
+- The vocals are heard and shown only when they are turned on in the song menu.
 - The words need no melody. Santa follows `riff` and the elf follows `lead`, so each syllable gets the
   note that is sounding on its step.
 - The drum patterns are in `src/song/BandSong.ts`. The volumes of the voices are in the beginning of

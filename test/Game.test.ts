@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Game } from '../src/Game.ts';
 import { Progress } from '../src/Progress.ts';
+import { Settings } from '../src/Settings.ts';
 import { catalog } from '../src/songs/catalog.ts';
 import { metalSongs } from '../src/songs/metal/index.ts';
 
@@ -76,6 +77,7 @@ function fakeNode(): object {
 let milliseconds = 0;
 let game: Game;
 let progress: Progress;
+let settings: Settings;
 
 const layout = { width: 240, height: 520, safeTop: 20, safeBottom: 0, isPortrait: true };
 const viewport = { layout, toPixels: (position: object) => position };
@@ -93,6 +95,7 @@ beforeEach(() => {
   };
   Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true });
   progress = new Progress();
+  settings = new Settings();
   Object.assign(globalThis, { AudioContext: FakeAudioContext, document: { hidden: false } });
   game = createGame(1);
 });
@@ -100,7 +103,7 @@ beforeEach(() => {
 const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
 
 function createGame(firstRound?: number, stage = ignoreEverything) {
-  return new Game(stage, ignoreEverything, viewport as never, progress, firstRound);
+  return new Game(stage, ignoreEverything, viewport as never, progress, settings, firstRound);
 }
 
 function play(seconds: number) {
@@ -481,6 +484,7 @@ test('the mouths of the band follow the words', async () => {
     { openMouth: (name: string) => sung.push(name) },
     { get: (methods, key) => Reflect.get(methods, key) ?? (() => undefined) },
   );
+  settings.toggleMetalVocals();
   game = createGame(7, stage as never);
   await confirm();
   playMetalSongPerfectly();
@@ -489,6 +493,32 @@ test('the mouths of the band follow the words', async () => {
     sung,
     vocals.flatMap(({ singers, notes }) => notes.flatMap(() => singers)),
   );
+});
+
+test('the vocals of the metal songs are off until they are turned on in the menu', async () => {
+  const vocalsSwitch = { x: 120, y: 20 + 56 + 40 * 5 + 10 };
+  game = createGame(7);
+  await confirm();
+  assert.equal(game.view.metal!.round.song.vocals.length, 0);
+
+  game = createGame();
+  await confirm();
+  game.toggleVocals();
+  assert.ok(!settings.hasMetalVocals, 'the first page has no switch');
+  win(4);
+  win(5);
+  game.moveSelection(99);
+  game.confirm(vocalsSwitch);
+  assert.equal(game.view.state, 'menu');
+  assert.ok(game.view.menu!.hasMetalVocals);
+  assert.ok(new Settings().hasMetalVocals, 'the choice is remembered');
+  await confirm();
+  assert.ok(game.view.metal!.round.song.vocals.length > 0);
+
+  game.pause();
+  game.returnToMenu();
+  game.toggleVocals();
+  assert.ok(!game.view.menu!.hasMetalVocals);
 });
 
 test('the transformation can be paused', async () => {

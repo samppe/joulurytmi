@@ -21,6 +21,8 @@ export const TEXTS = {
   moreIsComing: ['LISÄÄ', 'TULOSSA!'],
   backToTitle: 'ALKUUN',
   energy: 'VOIMA',
+  on: 'PÄÄLLÄ',
+  off: 'POIS',
   tryAgain: 'YRITÄ UUDESTAAN',
   strayTap: 'OHI!',
   wrongChord: 'SOINTU!',
@@ -75,6 +77,8 @@ export interface ControlTexts {
   readonly continue: string;
   readonly chooseSong: string;
   readonly songMenu: string;
+  /** The switch in the song menu. */
+  readonly metalVocals: string;
   /** What is different after a transformation. */
   readonly newInstructions: Record<Transformation['name'], readonly [string, string]>;
   readonly strumTutorial: readonly [string, string, string];
@@ -92,6 +96,7 @@ export const CONTROLS: Record<InputDevice, ControlTexts> = {
     continue: 'NAPAUTA JATKAAKSESI',
     chooseSong: 'VALITSE BIISI',
     songMenu: 'BIISIT',
+    metalVocals: 'LAULU JA SANAT',
     newInstructions: {
       blackMetal: ['KAKSI NAPPIA!', 'PAINA, KUN NUOTTI OSUU NAPPIIN'],
       midsummer: ['PYYHKÄISE KIELIÄ!', 'NUOLEN SUUNTAAN, KUN SE OSUU KIELIIN'],
@@ -116,6 +121,7 @@ export const CONTROLS: Record<InputDevice, ControlTexts> = {
     continue: 'JATKA VÄLILYÖNNILLÄ',
     chooseSong: 'VALITSE BIISI NUOLILLA',
     songMenu: 'BIISIT: B',
+    metalVocals: 'LAULU JA SANAT: L',
     newInstructions: {
       blackMetal: ['KAKSI NÄPPÄINTÄ!', 'NUOLET ← JA → TAI KIRJAIMET F JA J'],
       midsummer: ['RÄMPYTÄ NUOLILLA!', '↓ JA ↑, KUN NUOLI OSUU KIELIIN'],

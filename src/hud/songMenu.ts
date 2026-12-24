@@ -15,6 +15,8 @@ const HEADER_HEIGHT = 56;
 const BOTTOM_MARGIN = 6;
 const MAX_ROW = { width: 232, height: 40 };
 const GAP = 3;
+/** The switch of the vocals is below the metal songs. */
+const SWITCH_HEIGHT = 20;
 const ICON_SIZE = 20;
 const CHAPTER_COLORS: Record<Chapter, { row: string; ink: string }> = {
   christmas: { row: '#2a2054', ink: COLORS.yellow },
@@ -32,7 +34,10 @@ interface Box {
 }
 
 export type MenuItem =
-  { type: 'song'; index: number } | { type: 'chapter'; firstIndex: number } | null;
+  | { type: 'song'; index: number }
+  | { type: 'chapter'; firstIndex: number }
+  | { type: 'vocals' }
+  | null;
 
 interface Page {
   readonly chapter: Chapter;
@@ -53,10 +58,14 @@ function pagesOf({ songs }: MenuView): Page[] {
 const openPage = (pages: Page[], { selectedIndex }: MenuView): Page =>
   pages.findLast(({ firstIndex }) => firstIndex <= selectedIndex)!;
 
-function boxOfSong(position: number, count: number, layout: ScreenLayout): Box {
+export const hasVocalsSwitch = (menu: MenuView): boolean =>
+  openPage(pagesOf(menu), menu).chapter === 'metal';
+
+function boxOfSong(position: number, { chapter, songs }: Page, layout: ScreenLayout): Box {
   const { width, height, safeTop, safeBottom } = layout;
-  const freeHeight = height - safeTop - safeBottom - HEADER_HEIGHT - BOTTOM_MARGIN;
-  const rowHeight = Math.min(MAX_ROW.height, Math.floor(freeHeight / count));
+  const footerHeight = BOTTOM_MARGIN + (chapter === 'metal' ? SWITCH_HEIGHT + GAP : 0);
+  const freeHeight = height - safeTop - safeBottom - HEADER_HEIGHT - footerHeight;
+  const rowHeight = Math.min(MAX_ROW.height, Math.floor(freeHeight / songs.length));
   const rowWidth = Math.min(MAX_ROW.width, width - 8);
   return {
     left: Math.round((width - rowWidth) / 2),
@@ -65,6 +74,12 @@ function boxOfSong(position: number, count: number, layout: ScreenLayout): Box {
     height: rowHeight - GAP,
   };
 }
+
+/** The place right after the last song. */
+const boxOfSwitch = (page: Page, layout: ScreenLayout): Box => ({
+  ...boxOfSong(page.songs.length, page, layout),
+  height: SWITCH_HEIGHT,
+});
 
 function boxOfTab(position: number, count: number, { width, safeTop }: ScreenLayout): Box {
   const rowWidth = Math.min(MAX_ROW.width, width - 8);
@@ -81,8 +96,12 @@ export function menuItemAt(point: Point, menu: MenuView, layout: ScreenLayout): 
   const pages = pagesOf(menu);
   const tab = pages.findIndex((_, i) => isInside(point, boxOfTab(i, pages.length, layout)));
   if (tab >= 0) return { type: 'chapter', firstIndex: pages[tab].firstIndex };
-  const { songs, firstIndex } = openPage(pages, menu);
-  const row = songs.findIndex((_, i) => isInside(point, boxOfSong(i, songs.length, layout)));
+  const page = openPage(pages, menu);
+  const { songs, firstIndex } = page;
+  if (hasVocalsSwitch(menu) && isInside(point, boxOfSwitch(page, layout))) {
+    return { type: 'vocals' };
+  }
+  const row = songs.findIndex((_, i) => isInside(point, boxOfSong(i, page, layout)));
   return row >= 0 ? { type: 'song', index: firstIndex + row } : null;
 }
 
@@ -100,9 +119,24 @@ export function drawSongMenu(
     drawTab(context, boxOfTab(index, pages.length, layout), tab, tab === page);
   });
   page.songs.forEach((song, index) => {
-    const box = boxOfSong(index, page.songs.length, layout);
+    const box = boxOfSong(index, page, layout);
     drawSong(context, box, song, page.firstIndex + index === menu.selectedIndex);
   });
+  if (hasVocalsSwitch(menu)) {
+    drawSwitch(context, boxOfSwitch(page, layout), controls.metalVocals, menu.hasMetalVocals);
+  }
+}
+
+function drawSwitch(context: Context, box: Box, name: string, isOn: boolean) {
+  const { left, top, width, height } = box;
+  context.fillStyle = isOn ? COLORS.green : LOCKED_INK;
+  context.fillRect(left, top, width, height);
+  context.fillStyle = COLORS.outline;
+  context.fillRect(left + 1, top + 1, width - 2, height - 2);
+  drawText(context, name, left + 6, top + 7);
+  const color = isOn ? COLORS.green : LOCKED_INK;
+  const style = { align: 'right', color } as const;
+  drawText(context, isOn ? TEXTS.on : TEXTS.off, left + width - 6, top + 7, style);
 }
 
 function drawTab(context: Context, box: Box, { chapter, songs }: Page, isOpen: boolean) {

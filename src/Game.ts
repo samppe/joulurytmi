@@ -19,7 +19,7 @@ import type { BandView, GameState, GameView, MenuView, ResultView } from './Game
 import type { Hud } from './hud/Hud.ts';
 import { isOnMenuButton } from './hud/MenuButton.ts';
 import { isOnPauseButton } from './hud/PauseButton.ts';
-import { menuItemAt } from './hud/songMenu.ts';
+import { hasVocalsSwitch, menuItemAt } from './hud/songMenu.ts';
 import type { Progress } from './Progress.ts';
 import { MetalRound, type MetalEvent } from './rules/MetalRound.ts';
 import { RhythmRound } from './rules/RhythmRound.ts';
@@ -50,6 +50,7 @@ import {
   type Look,
 } from './story/looks.ts';
 import type { Transformation } from './story/transformation.ts';
+import type { Settings } from './Settings.ts';
 import { StrumHands } from './StrumHands.ts';
 import type { Point, Viewport } from './Viewport.ts';
 
@@ -72,6 +73,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly viewport: Viewport;
   private readonly progress: Progress;
+  private readonly settings: Settings;
   /** Null before the first tap and during a pause. */
   private audio: GameAudio | null = null;
   private state: GameState = 'title';
@@ -106,11 +108,19 @@ export class Game {
    * @param firstRound for trying things out, starts without the menu: 6 goes to the
    *   first transformation, 7 to the first two-button song
    */
-  constructor(stage: Stage, hud: Hud, viewport: Viewport, progress: Progress, firstRound?: number) {
+  constructor(
+    stage: Stage,
+    hud: Hud,
+    viewport: Viewport,
+    progress: Progress,
+    settings: Settings,
+    firstRound?: number,
+  ) {
     this.stage = stage;
     this.hud = hud;
     this.viewport = viewport;
     this.progress = progress;
+    this.settings = settings;
     this.roundNumber = Math.min(firstRound ?? 1, program.length);
     this.skipsMenu = firstRound !== undefined;
   }
@@ -159,7 +169,8 @@ export class Game {
       isUnlocked: index < unlocked,
       record: this.progress.recordOf(title),
     }));
-    return { songs, selectedIndex: this.selectedIndex };
+    const { hasMetalVocals } = this.settings;
+    return { songs, selectedIndex: this.selectedIndex, hasMetalVocals };
   }
 
   /** The strings can be tried already in the tutorial. */
@@ -262,6 +273,11 @@ export class Game {
     if (this.state !== 'menu') return;
     const last = this.progress.countUnlocked(SONG_TITLES) - 1;
     this.selectedIndex = Math.min(last, Math.max(0, this.selectedIndex + change));
+  }
+
+  /** Turns the vocals of the metal songs on or off, when the menu shows the switch. */
+  toggleVocals() {
+    if (this.state === 'menu' && hasVocalsSwitch(this.menuView)) this.settings.toggleMetalVocals();
   }
 
   returnToMenu() {
@@ -389,6 +405,10 @@ export class Game {
         this.showChapter(item.firstIndex);
         return;
       }
+      if (item?.type === 'vocals') {
+        this.toggleVocals();
+        return;
+      }
       index = item?.index ?? null;
     }
     if (index === null || index >= this.progress.countUnlocked(SONG_TITLES)) return;
@@ -509,7 +529,9 @@ export class Game {
     this.state = 'transformation';
   }
 
-  private startMetalSong(song: MetalSong) {
+  private startMetalSong(wholeSong: MetalSong) {
+    // Without the vocals there is nothing to hear, to read or to move the mouths to.
+    const song = this.settings.hasMetalVocals ? wholeSong : { ...wholeSong, vocals: [] };
     this.metalRound = new MetalRound(song);
     this.audio!.startMetalSong(song);
     this.startBandSong(METAL_SONG_LOOKS);
@@ -561,10 +583,14 @@ export class Game {
     for (const event of events) {
       this.hud.showMetalFeedback(event, seconds);
       switch (event.type) {
-        case 'laneHit':
+        case 'laneHit': {
+          const player = event.lane === 'left' ? 'santa' : 'elf';
           this.audio!.setGuitarsAudible(true);
-          this.stage.strum(event.lane === 'left' ? 'santa' : 'elf', seconds);
+          this.stage.strum(player, seconds);
+          // When nobody sings, they shout along with their own notes.
+          if (this.metalRound!.song.vocals.length === 0) this.stage.openMouth(player, seconds);
           break;
+        }
         case 'laneMissed':
           this.audio!.setGuitarsAudible(false);
           break;

@@ -4,6 +4,7 @@ import { Hud } from './hud/Hud.ts';
 import { listenForInput } from './Input.ts';
 import { detectInputDevice } from './InputDevice.ts';
 import { Progress } from './Progress.ts';
+import { Settings } from './Settings.ts';
 import { loadSprites } from './sprites.ts';
 import { Stage } from './stage/Stage.ts';
 import { Viewport } from './Viewport.ts';
@@ -26,7 +27,7 @@ async function main() {
   // Otherwise the player chooses from the songs that are open.
   const songNumber = Math.floor(Number(new URLSearchParams(location.search).get('song')));
   const firstRound = songNumber >= 1 ? songNumber : undefined;
-  const game = new Game(stage, hud, viewport, new Progress(), firstRound);
+  const game = new Game(stage, hud, viewport, new Progress(), new Settings(), firstRound);
   listenForInput({
     onTap: (timestamp, position, pointerId) => game.tap(timestamp, position, pointerId),
     onDrag: (timestamp, position, pointerId) => game.drag(timestamp, position, pointerId),
@@ -37,6 +38,7 @@ async function main() {
     onConfirm: (position) => game.confirm(position),
     onTogglePause: () => game.togglePause(),
     onMenuKey: () => game.returnToMenu(),
+    onVocalsKey: () => game.toggleVocals(),
     onMove: (change) => game.moveSelection(change),
   });
   document.addEventListener('visibilitychange', () => {
