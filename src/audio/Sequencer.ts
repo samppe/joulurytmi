@@ -15,7 +15,10 @@ import type { Instruments } from './Instruments.ts';
 import { SANTA_VOICE, type Singer } from './Singer.ts';
 import type { SongClock } from './SongClock.ts';
 
-/** Sounds are handed to the browser this much in advance, which keeps the timing exact. */
+/**
+ * Sounds are handed to the browser this much in advance. That keeps the timing exact and leaves time
+ * for the consonants that are sung before the beat.
+ */
 const LOOKAHEAD_SECONDS = 0.18;
 const LATE_LIMIT_SECONDS = 0.02;
 
@@ -173,13 +176,17 @@ export class Sequencer {
   private singCall(song: Song, step: number, time: number) {
     const position = phraseAt(song, step);
     if (!position || position.stepInPhrase >= STEPS_PER_BAR) return;
-    const { hits, syllables } = song.phrases[position.phraseIndex];
+    const { hits, syllables, endsWord } = song.phrases[position.phraseIndex];
     const index = hits.indexOf(position.stepInPhrase);
     if (index < 0) return;
 
     const stepsToNext = (hits[index + 1] ?? STEPS_PER_BAR) - hits[index];
     const duration = Math.min(stepsToNext * this.stepSeconds * 0.85, LONGEST_SYLLABLE_SECONDS);
-    this.singer.sing(time, syllables[index], santaPitch(song, step, index), duration, SANTA_VOICE);
+    const midi = santaPitch(song, step, index);
+    this.singer.sing(
+      { time, letters: syllables[index], midi, duration, endsWord: endsWord[index] },
+      SANTA_VOICE,
+    );
   }
 
   private playFinalChord(song: Song, time: number, sound: Sound) {

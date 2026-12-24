@@ -58,6 +58,8 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 - **`Game.ts`** moves between the title, the song menu, the songs, the results, the transformations
   and the ending, and passes the events on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
+- **`audio/Singer.ts`** sings the lyrics. There are no recordings: `speechSounds.ts` describes how
+  the mouth is held in each letter, and `VocalTract.ts` turns that into sound.
 - **`InputDevice.ts`** finds out whether the player uses touch or a keyboard. The instructions for both
   are in `CONTROLS` in `hud/texts.ts`.
 - **`StrumHands.ts`** turns the movements of two thumbs into strums and chords.

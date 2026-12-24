@@ -165,9 +165,18 @@ export class GameAudio {
   }
 
   singAsElf(song: Song, note: Note) {
-    const syllable = song.phrases[note.phraseIndex].syllables[note.syllableIndex];
-    const pitch = elfPitch(song, note.step, note.syllableIndex);
-    this.singer.sing(this.engine.now, syllable, pitch, ELF_SYLLABLE_SECONDS, ELF_VOICE);
+    const { syllables, endsWord } = song.phrases[note.phraseIndex];
+    const index = note.syllableIndex;
+    this.singer.sing(
+      {
+        time: this.engine.now,
+        letters: syllables[index],
+        midi: elfPitch(song, note.step, index),
+        duration: ELF_SYLLABLE_SECONDS,
+        endsWord: endsWord[index],
+      },
+      ELF_VOICE,
+    );
   }
 
   playStrayTap() {

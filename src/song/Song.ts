@@ -32,6 +32,8 @@ export interface Phrase {
   /** Words split into syllables: [['HY', 'VÄÄ'], ['JOU', 'LUA']]. */
   readonly words: readonly (readonly string[])[];
   readonly syllables: readonly string[];
+  /** Tells about each syllable whether it is the last one of its word. */
+  readonly endsWord: readonly boolean[];
   /** The step (0–15) on which each syllable is sung. */
   readonly hits: readonly number[];
 }
@@ -103,7 +105,8 @@ function parsePhrase({ lyrics, rhythm }: PhraseNotation): Phrase {
   if (hits.length !== syllables.length) {
     throw new Error(`has ${syllables.length} syllables but ${hits.length} hits`);
   }
-  return { words, syllables, hits };
+  const endsWord = words.flatMap((word) => word.map((_, index) => index === word.length - 1));
+  return { words, syllables, endsWord, hits };
 }
 
 function parseRhythm(rhythm: string): number[] {

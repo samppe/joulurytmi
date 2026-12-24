@@ -22,6 +22,7 @@ test('reads lyrics and rhythm', () => {
     ['HY', 'VÄÄ'],
     ['JOU', 'LUA'],
   ]);
+  assert.deepEqual(line.endsWord, [false, true, false, true]);
   assert.deepEqual(line.hits, [0, 4, 8, 10]);
 });
 
