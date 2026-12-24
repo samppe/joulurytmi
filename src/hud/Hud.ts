@@ -7,6 +7,7 @@ import type { Sprites } from '../sprites.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
 import { drawLyrics } from './Lyrics.ts';
+import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
 import { drawIntro, drawPauseOverlay, drawResultScreen, drawTitleScreen } from './screens.ts';
 import { ACCURACY_TEXTS, RATING_TEXTS, TEXTS } from './texts.ts';
@@ -79,7 +80,10 @@ export class Hud {
     context.drawImage(this.ornamentIcon, Math.round(width / 2) - 22, safeTop + 3, 16, 17);
     drawText(context, `${round.ornaments}/${round.song.phrases.length}`, width / 2 - 4, y);
     const roundText = TEXTS.round(view.roundNumber);
-    drawText(context, roundText, width - 6, y, { align: 'right', color: COLORS.lightBlue });
+    const hasPauseButton = view.state === 'playing' || view.state === 'paused';
+    if (hasPauseButton) drawPauseButton(context, layout);
+    const right = width - 6 - (hasPauseButton ? PAUSE_BUTTON_SPACE : 0);
+    drawText(context, roundText, right, y, { align: 'right', color: COLORS.lightBlue });
   }
 
   private drawSong(layout: ScreenLayout, view: GameView, round: Readonly<RhythmRound>) {

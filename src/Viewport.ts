@@ -9,6 +9,11 @@ export interface ScreenLayout {
   readonly isPortrait: boolean;
 }
 
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** The shorter side of the screen is about this many pixels, like on the PlayStation. */
 const SHORT_SIDE_PIXELS = 240;
 
@@ -29,6 +34,12 @@ export class Viewport {
 
   get layout(): ScreenLayout {
     return this.currentLayout;
+  }
+
+  /** Converts a position on the page to low-resolution pixels. */
+  toPixels({ x, y }: Point): Point {
+    const scale = this.currentLayout.width / parseFloat(this.canvases[0].style.width);
+    return { x: x * scale, y: y * scale };
   }
 
   /** Calls back immediately and whenever the size changes. */

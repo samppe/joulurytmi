@@ -3,6 +3,7 @@ import { Game } from './Game.ts';
 import { HighScore } from './highScore.ts';
 import { Hud } from './hud/Hud.ts';
 import { listenForInput } from './Input.ts';
+import { playlistFrom } from './songs/index.ts';
 import { loadSprites } from './sprites.ts';
 import { Stage } from './stage/Stage.ts';
 import { Viewport } from './Viewport.ts';
@@ -20,10 +21,14 @@ async function main() {
   const viewport = new Viewport([stageCanvas, hudCanvas], safeAreaProbe);
   viewport.onResize(({ width, height }) => stage.resize(width, height));
 
-  const game = new Game(stage, hud, viewport, new HighScore());
+  // For trying out songs: index.html?song=3 begins from the third one.
+  const songNumber = Number(new URLSearchParams(location.search).get('song')) || 1;
+  const playlist = playlistFrom(Math.floor(songNumber));
+  const game = new Game(stage, hud, viewport, new HighScore(), playlist);
   listenForInput({
-    onTap: (timestamp) => game.tap(timestamp),
-    onConfirm: () => game.confirm(),
+    onTap: (timestamp, position) => game.tap(timestamp, position),
+    onConfirm: (position) => game.confirm(position),
+    onTogglePause: () => game.togglePause(),
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) game.pause();

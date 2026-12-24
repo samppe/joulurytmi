@@ -47,7 +47,8 @@ phrase takes two bars: Santa's call and the player's response.
 ### Add a song or change the lyrics
 
 Copy `src/songs/kulkuset.ts`, change it and add it to the list in `src/songs/index.ts`. Each round
-plays the next song in the list.
+plays the next song in the list. To hear a certain song first, open the game with its number:
+<http://localhost:8080/?song=3>.
 
 ```ts
 phrases: [
@@ -58,7 +59,18 @@ phrases: [
 
 Hyphens separate syllables. Each `x` is the step where a syllable is sung, so there must be as many
 of them as there are syllables, at least two steps apart. The characters can sing any Finnish text.
-Their pitches come from `chords`: one major or minor chord per bar, such as `C`, `F#` or `Am`.
+
+There are two ways to use the melody:
+
+- **`singsMelody: true`** (see `joulupuu.ts`): the characters sing the melody. Write one bar of
+  melody and chords per phrase. Each syllable gets the note that is sounding on its step, so you can
+  change the lyrics and the rhythm without touching the melody. Write the melody in the octave of
+  the bells, from about C5 to E6; Santa sings it two octaves lower and the elf one octave lower.
+- **Without it** (see `kulkuset.ts`): the bells play the melody in the background, one bar at a
+  time, and the characters sing notes of the chords.
+
+`chords` has one major or minor chord per bar, such as `C`, `F#` or `Am`. Two chords in the same bar
+are written `F-C`.
 
 A song has 1–16 phrases. `npm test` tells you which phrase has a mistake in it.
 

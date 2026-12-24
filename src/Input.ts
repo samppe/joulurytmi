@@ -1,24 +1,35 @@
-/** Turns touches, clicks and key presses into the two actions of the game. */
+/** Turns touches, clicks and key presses into the actions of the game. */
+import type { Point } from './Viewport.ts';
 
 export interface InputActions {
-  /** Hits a note. Fired as early as possible, with the performance.now() time of the touch. */
-  onTap(timestamp: number): void;
-  /** Starts or continues the game. Browsers allow sound to start only from these events. */
-  onConfirm(): void;
+  /**
+   * Hits a note. Fired as early as possible, with the performance.now() time of the touch.
+   * The position on the page is missing when a key was used.
+   */
+  onTap(timestamp: number, position?: Point): void;
+  /**
+   * Starts or continues the game, or presses a button on the screen. Fired when the finger is
+   * lifted, because browsers allow sound to start only then.
+   */
+  onConfirm(position?: Point): void;
+  onTogglePause(): void;
 }
 
-const KEYS = ['Space', 'Enter'];
+const TAP_KEYS = ['Space', 'Enter'];
+const PAUSE_KEYS = ['Escape', 'KeyP'];
 const LONGEST_BELIEVABLE_DELAY_MS = 150;
 
-export function listenForInput({ onTap, onConfirm }: InputActions) {
+export function listenForInput({ onTap, onConfirm, onTogglePause }: InputActions) {
   addEventListener('pointerdown', (event) => {
-    if (event.button === 0) onTap(timestampOf(event));
+    if (event.button === 0) onTap(timestampOf(event), positionOf(event));
   });
   addEventListener('pointerup', (event) => {
-    if (event.button === 0) onConfirm();
+    if (event.button === 0) onConfirm(positionOf(event));
   });
   addEventListener('keydown', (event) => {
-    if (event.repeat || !KEYS.includes(event.code)) return;
+    if (event.repeat) return;
+    if (PAUSE_KEYS.includes(event.code)) onTogglePause();
+    if (!TAP_KEYS.includes(event.code)) return;
     event.preventDefault();
     onTap(timestampOf(event));
     onConfirm();
@@ -32,6 +43,8 @@ function timestampOf(event: Event): number {
   const delay = now - event.timeStamp;
   return delay >= 0 && delay < LONGEST_BELIEVABLE_DELAY_MS ? event.timeStamp : now;
 }
+
+const positionOf = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
 
 function preventBrowserGestures() {
   addEventListener('contextmenu', (event) => event.preventDefault());

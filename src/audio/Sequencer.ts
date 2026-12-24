@@ -1,12 +1,10 @@
 /** Plays the song: decides what each instrument does on each step. */
-import { chordAt, santaPitch, triad } from '../song/harmony.ts';
+import { chordAt, finalChord, melodyAt, santaPitch, triad } from '../song/harmony.ts';
 import type { Song } from '../song/Song.ts';
 import {
   INTRO_STEPS,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
-  barAt,
-  cycle,
   endStep,
   phraseAt,
   secondsPerStep,
@@ -84,7 +82,7 @@ export class Sequencer {
 
   private playStep(song: Song, step: number, time: number) {
     if (step === endStep(song)) {
-      this.playFinalChord(time);
+      this.playFinalChord(song, time);
       return;
     }
     if (step >= BAND_ENTERS_AT) this.playDrumsAndBass(song, step, time);
@@ -134,7 +132,7 @@ export class Sequencer {
     // Quieter during the response, so that the player hears their own rhythm.
     const isResponse = position !== null && position.stepInPhrase >= STEPS_PER_BAR;
     const volume = isResponse ? 0.045 : 0.09;
-    for (const note of cycle(song.melody, barAt(step))) {
+    for (const note of melodyAt(song, step)) {
       if (note.step === step % STEPS_PER_BAR) this.instruments.bell(time, note.midi, volume);
     }
   }
@@ -158,12 +156,14 @@ export class Sequencer {
     this.singer.sing(time, syllables[index], santaPitch(song, step, index), duration, SANTA_VOICE);
   }
 
-  private playFinalChord(time: number) {
-    for (const midi of [48, 60, 64, 67, 72]) {
+  private playFinalChord(song: Song, time: number) {
+    const chord = finalChord(song);
+    const pitches = triad(chord).map((interval) => PAD_OCTAVE + interval);
+    for (const midi of [pitches[0] - 12, ...pitches, pitches[0] + 12]) {
       this.instruments.synth(time, midi, 2.2, 0.16, 'triangle');
     }
     this.instruments.kick(time);
     this.instruments.sleighBells(time, 0.3);
-    this.instruments.bell(time, 84, 0.2);
+    this.instruments.bell(time, pitches[0] + 24, 0.2);
   }
 }

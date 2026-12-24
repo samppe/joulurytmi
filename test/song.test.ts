@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { glyphFor } from '../src/hud/glyphs.ts';
-import { santaPitch } from '../src/song/harmony.ts';
+import { chordAt, elfPitch, finalChord, santaPitch } from '../src/song/harmony.ts';
 import { defineSong, phrase, type SongNotation } from '../src/song/Song.ts';
 import { INTRO_STEPS } from '../src/song/structure.ts';
-import { songForRound, songs, tempoForRound } from '../src/songs/index.ts';
+import { playlistFrom, songForRound, songs, tempoForRound } from '../src/songs/index.ts';
 
 const BAR = 'C5 . . .  . . . .  . . . .  . . . .';
 const notation = (overrides: Partial<SongNotation> = {}): SongNotation => ({
@@ -32,10 +32,28 @@ test('reads melody and chords', () => {
     { step: 4, midi: 66 },
     { step: 14, midi: 70 },
   ]);
-  assert.deepEqual(song.chords, [
-    { root: 0, third: 4 },
-    { root: -3, third: 3 },
-  ]);
+  assert.deepEqual(song.chords, [[{ root: 0, third: 4 }], [{ root: -3, third: 3 }]]);
+});
+
+test('sings the melody when asked: Santa first, then the elf an octave higher', () => {
+  const song = defineSong(
+    notation({
+      singsMelody: true,
+      chords: 'C-G F',
+      melody: ['C6 . . .  D6 . . .  E6 . F6 .  G6 . . .', BAR],
+      phrases: [phrase('HO HO HO', 'x... x... ..x. ....'), phrase('HO', 'x... .... .... ....')],
+    }),
+  );
+  const call = [0, 4, 10].map((step, i) => santaPitch(song, INTRO_STEPS + step, i));
+  assert.deepEqual(call, [60, 62, 65]);
+  const response = [0, 4, 10].map((step, i) => elfPitch(song, INTRO_STEPS + 16 + step, i));
+  assert.deepEqual(response, [72, 74, 77]);
+  assert.equal(santaPitch(song, INTRO_STEPS + 32, 0), 48, 'the next phrase has the next bar');
+  assert.equal(santaPitch(song, INTRO_STEPS + 10, 9), 65, 'the rhythm does not change the tune');
+
+  const roots = [0, 7, 8, 16, 24, 32].map((step) => chordAt(song, INTRO_STEPS + step).root);
+  assert.deepEqual(roots, [0, 0, -5, 0, -5, 5]);
+  assert.equal(finalChord(song).root, 5);
 });
 
 test('sings the notes of the current chord', () => {
@@ -74,6 +92,14 @@ test('rounds go through the playlist and speed up', () => {
   assert.equal(tempoForRound(first, 1), 100);
   assert.equal(tempoForRound(first, 3), 120);
   assert.equal(tempoForRound(first, 50), 146);
+});
+
+test('the playlist can begin from any song', () => {
+  const titles = playlistFrom(2).map((song) => song.title);
+  assert.equal(titles[0], songs[1].title);
+  assert.equal(titles.at(-1), songs[0].title);
+  assert.equal(titles.length, songs.length);
+  assert.deepEqual(playlistFrom(-5), songs);
 });
 
 test('the font can show the lyrics of every song', () => {

@@ -5,7 +5,7 @@
  * call comes in, browsers may leave the old audio connection silent, stuck or distorted, so the
  * game closes it on every pause and continues with a new one.
  */
-import { elfPitch } from '../song/harmony.ts';
+import { elfPitch, finalChord } from '../song/harmony.ts';
 import type { Song } from '../song/Song.ts';
 import type { Note } from '../rules/types.ts';
 import { AudioEngine } from './AudioEngine.ts';
@@ -77,16 +77,20 @@ export class GameAudio {
     frequency.exponentialRampToValueAtTime(80, time + 0.12);
   }
 
-  playOrnament(golden: boolean) {
-    const notes = golden ? [84, 88, 91, 96] : [84, 91];
+  playOrnament(song: Song, golden: boolean) {
+    const { root, third } = finalChord(song);
+    const base = 84 + root;
+    const notes = golden ? [base, base + third, base + 7, base + 12] : [base, base + 7];
     notes.forEach((midi, index) => {
       this.instruments.bell(this.engine.now + index * 0.06, midi, 0.13);
     });
   }
 
-  playResult(won: boolean) {
-    const notes = won ? [72, 76, 79, 84, 79, 84] : [67, 65, 63, 60];
-    notes.forEach((midi, index) => {
+  playResult(song: Song, won: boolean) {
+    const { root, third } = finalChord(song);
+    const intervals = won ? [12, 12 + third, 19, 24, 19, 24] : [7, 5, 3, 0];
+    intervals.forEach((interval, index) => {
+      const midi = 60 + root + interval;
       const time = this.engine.now + 0.05 + index * 0.13;
       this.instruments.synth(time, midi, 0.25, 0.08, 'square');
       this.instruments.bell(time, midi + 12, 0.1);

@@ -15,8 +15,14 @@ export interface Song {
   readonly title: string;
   /** Beats per minute on the first round. */
   readonly tempo: number;
-  /** One chord per bar, repeated for as long as the song lasts. */
-  readonly chords: readonly Chord[];
+  /**
+   * If true, the characters sing the melody, and each bar of melody and chords lasts for a whole
+   * phrase: Santa sings it and the player repeats it. If false, the melody runs in the background
+   * bar by bar, and the characters sing notes of the chords.
+   */
+  readonly singsMelody: boolean;
+  /** The chords of each bar, evenly spread over the bar. Repeated as long as the song lasts. */
+  readonly chords: readonly (readonly Chord[])[];
   /** One list of notes per bar, repeated like the chords. */
   readonly melody: readonly (readonly MelodyNote[])[];
   readonly phrases: readonly Phrase[];
@@ -38,6 +44,7 @@ export interface MelodyNote {
 export interface SongNotation {
   title: string;
   tempo: number;
+  singsMelody?: boolean;
   chords: string;
   melody: string[];
   phrases: PhraseNotation[];
@@ -56,7 +63,7 @@ interface PhraseNotation {
 export const phrase = (lyrics: string, rhythm: string): PhraseNotation => ({ lyrics, rhythm });
 
 export function defineSong(notation: SongNotation): Song {
-  const { title, tempo } = notation;
+  const { title, tempo, singsMelody = false } = notation;
   const inContext = <T>(place: string, parse: () => T): T => {
     try {
       return parse();
@@ -76,7 +83,8 @@ export function defineSong(notation: SongNotation): Song {
   return {
     title,
     tempo,
-    chords: inContext('chords', () => splitWords(notation.chords).map(parseChord)),
+    singsMelody,
+    chords: inContext('chords', () => splitWords(notation.chords).map(parseChordBar)),
     melody: notation.melody.map((bar, index) =>
       inContext(`melody bar ${index + 1}`, () => parseMelodyBar(bar)),
     ),
@@ -112,6 +120,13 @@ function parseRhythm(rhythm: string): number[] {
     hits.push(step);
   });
   return hits;
+}
+
+/** Reads one bar of chords: 'C' lasts the whole bar, 'F-C' changes in the middle. */
+function parseChordBar(bar: string): Chord[] {
+  const names = bar.split('-');
+  if (STEPS_PER_BAR % names.length !== 0) throw new Error(`cannot divide a bar into "${bar}"`);
+  return names.map(parseChord);
 }
 
 function parseMelodyBar(bar: string): MelodyNote[] {

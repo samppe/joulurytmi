@@ -70,13 +70,18 @@ function fakeNode(): object {
 let milliseconds = 0;
 let game: Game;
 
+const layout = { width: 240, height: 520, safeTop: 20, safeBottom: 0, isPortrait: true };
+const viewport = { layout, toPixels: (position: object) => position };
+const PAUSE_BUTTON = { x: 228, y: 30 };
+const MIDDLE = { x: 120, y: 260 };
+
 beforeEach(() => {
   milliseconds = 1000;
   performance.now = () => milliseconds;
   FakeAudioContext.all = [];
   Object.assign(globalThis, { AudioContext: FakeAudioContext, document: { hidden: false } });
   const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
-  game = new Game(ignoreEverything, ignoreEverything, ignoreEverything, ignoreEverything);
+  game = new Game(ignoreEverything, ignoreEverything, viewport as never, ignoreEverything);
 });
 
 function play(seconds: number) {
@@ -145,5 +150,37 @@ test('starts the next round even if the sound broke on the result screen', async
   FakeAudioContext.latest.isBroken = true;
   FakeAudioContext.latest.setState('interrupted');
   await confirm();
+  assert.equal(game.view.state, 'playing');
+});
+
+test('the pause button pauses without counting as a tap', async () => {
+  await confirm();
+  play(12.6);
+  const { round } = game.view;
+  game.tap(milliseconds, PAUSE_BUTTON);
+  assert.ok(round!.notes.every((note) => note.result === 'pending'));
+  assert.equal(game.view.state, 'playing');
+  game.confirm(PAUSE_BUTTON);
+  assert.equal(game.view.state, 'paused');
+  await assertContinues();
+});
+
+test('lifting the finger elsewhere does not pause', async () => {
+  await confirm();
+  play(12);
+  game.tap(milliseconds, MIDDLE);
+  game.confirm(MIDDLE);
+  assert.equal(game.view.state, 'playing');
+});
+
+test('the pause key pauses and continues, but does nothing on the title screen', async () => {
+  game.togglePause();
+  assert.equal(game.view.state, 'title');
+  await confirm();
+  play(5);
+  game.togglePause();
+  assert.equal(game.view.state, 'paused');
+  game.togglePause();
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(game.view.state, 'playing');
 });

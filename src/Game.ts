@@ -11,8 +11,10 @@ import { GameAudio } from './audio/GameAudio.ts';
 import type { GameState, GameView } from './GameView.ts';
 import type { HighScore } from './highScore.ts';
 import type { Hud } from './hud/Hud.ts';
+import { isOnPauseButton } from './hud/PauseButton.ts';
 import { RhythmRound } from './rules/RhythmRound.ts';
 import type { GameEvent } from './rules/types.ts';
+import type { Song } from './song/Song.ts';
 import {
   INTRO_STEPS,
   STEPS_PER_BAR,
@@ -21,9 +23,9 @@ import {
   phraseAt,
   secondsPerStep,
 } from './song/structure.ts';
-import { songForRound, tempoForRound } from './songs/index.ts';
+import { songForRound, songs, tempoForRound } from './songs/index.ts';
 import type { Singer, Stage } from './stage/Stage.ts';
-import type { Viewport } from './Viewport.ts';
+import type { Point, Viewport } from './Viewport.ts';
 
 /** Everybody dances at this speed when no song is playing. */
 const IDLE_BEATS_PER_SECOND = 1.6;
@@ -37,6 +39,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly viewport: Viewport;
   private readonly highScore: HighScore;
+  private readonly playlist: readonly Song[];
   /** Null before the first tap and during a pause. */
   private audio: GameAudio | null = null;
   private state: GameState = 'title';
@@ -49,11 +52,12 @@ export class Game {
   private resultShownAt = 0;
   private lastFrameAt = performance.now();
 
-  constructor(stage: Stage, hud: Hud, viewport: Viewport, highScore: HighScore) {
+  constructor(stage: Stage, hud: Hud, viewport: Viewport, highScore: HighScore, playlist = songs) {
     this.stage = stage;
     this.hud = hud;
     this.viewport = viewport;
     this.highScore = highScore;
+    this.playlist = playlist;
   }
 
   get view(): GameView {
@@ -69,21 +73,29 @@ export class Game {
     };
   }
 
-  tap(timestamp: number) {
-    if (this.state !== 'playing') return;
+  /** @param position where the page was touched, if it was */
+  tap(timestamp: number, position?: Point) {
+    if (this.state !== 'playing' || this.isPauseButtonAt(position)) return;
     this.handleEvents(this.round!.tap(this.audio!.songTimeAt(timestamp)));
   }
 
-  confirm() {
+  confirm(position?: Point) {
     // Loading can be retried, in case the system refused to start the sound.
     if (this.state === 'title' || this.state === 'loading') {
       void this.startRound();
     } else if (this.state === 'paused') {
       void this.resume();
+    } else if (this.state === 'playing' && this.isPauseButtonAt(position)) {
+      this.pause();
     } else if (this.state === 'result' && this.view.canContinue) {
       this.roundNumber = this.round!.won ? this.roundNumber + 1 : 1;
       void this.startRound();
     }
+  }
+
+  togglePause() {
+    if (this.state === 'paused') void this.resume();
+    else this.pause();
   }
 
   pause() {
@@ -115,11 +127,16 @@ export class Game {
     this.audio?.scheduleUpcomingSteps();
   }
 
+  private isPauseButtonAt(position?: Point): boolean {
+    if (!position) return false;
+    return isOnPauseButton(this.viewport.toPixels(position), this.viewport.layout);
+  }
+
   private async startRound() {
     this.state = 'loading';
     if (!(await this.openAudio())) return;
 
-    const song = songForRound(this.roundNumber);
+    const song = songForRound(this.roundNumber, this.playlist);
     const tempo = tempoForRound(song, this.roundNumber);
     const startingScore = this.roundNumber === 1 ? 0 : this.round!.score;
     this.round = new RhythmRound(song, tempo, startingScore);
@@ -185,7 +202,7 @@ export class Game {
         break;
       case 'ornamentEarned':
         this.stage.addOrnament(event.ornamentIndex, event.golden, seconds);
-        this.audio!.playOrnament(event.golden);
+        this.audio!.playOrnament(this.round!.song, event.golden);
         break;
       case 'phraseFinished':
         this.stage.reactToPhrase(event.rating === 'flawless' || event.rating === 'passed', seconds);
@@ -200,7 +217,7 @@ export class Game {
     this.state = 'result';
     this.resultShownAt = seconds;
     this.stage.finishRound(won);
-    this.audio!.playResult(won);
+    this.audio!.playResult(this.round!.song, won);
     this.highScore.record(this.round!.score);
     this.highScore.save();
   }
