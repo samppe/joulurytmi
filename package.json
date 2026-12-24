@@ -3,11 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "build": "npm run typecheck && npm test && npm run bundle",
+    "bundle": "node build.mjs",
+    "typecheck": "tsc",
+    "test": "node --test \"test/*.test.ts\"",
+    "format": "prettier --write .",
     "serve": "python3 -m http.server 8080 --directory docs"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
-    "three": "^0.188.0"
+    "prettier": "^3.10.3",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2"
   }
 }

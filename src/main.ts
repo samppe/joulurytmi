@@ -1,0 +1,46 @@
+/** Builds the parts of the game, connects them and runs the main loop. */
+import { Game } from './Game.ts';
+import { HighScore } from './highScore.ts';
+import { Hud } from './hud/Hud.ts';
+import { listenForInput } from './Input.ts';
+import { loadSprites } from './sprites.ts';
+import { Stage } from './stage/Stage.ts';
+import { Viewport } from './Viewport.ts';
+
+const SOUND_SCHEDULING_INTERVAL_MS = 40;
+
+async function main() {
+  const stageCanvas = document.querySelector<HTMLCanvasElement>('#stage')!;
+  const hudCanvas = document.querySelector<HTMLCanvasElement>('#hud')!;
+  const safeAreaProbe = document.querySelector<HTMLElement>('#safe-area')!;
+
+  const sprites = await loadSprites();
+  const stage = new Stage(stageCanvas, sprites);
+  const hud = new Hud(hudCanvas, sprites);
+  const viewport = new Viewport([stageCanvas, hudCanvas], safeAreaProbe);
+  viewport.onResize(({ width, height }) => stage.resize(width, height));
+
+  const game = new Game(stage, hud, viewport, new HighScore());
+  listenForInput({
+    onTap: (timestamp) => game.tap(timestamp),
+    onConfirm: () => game.confirm(),
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) game.pause();
+  });
+  setInterval(() => game.scheduleSound(), SOUND_SCHEDULING_INTERVAL_MS);
+
+  const runFrame = () => {
+    requestAnimationFrame(runFrame);
+    game.frame();
+  };
+  requestAnimationFrame(runFrame);
+
+  // For trying things out in the browser's console: joulurytmi.view
+  Object.assign(window, { joulurytmi: game });
+}
+
+main().catch((error) => {
+  document.querySelector<HTMLElement>('#error')!.style.display = 'grid';
+  throw error;
+});

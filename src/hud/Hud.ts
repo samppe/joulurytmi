@@ -1,0 +1,124 @@
+/** Everything drawn on top of the 3D scene. Chooses what to show based on the game's state. */
+import type { GameView } from '../GameView.ts';
+import type { RhythmRound } from '../rules/RhythmRound.ts';
+import type { GameEvent } from '../rules/types.ts';
+import { INTRO_STEPS, STEPS_PER_PHRASE, endStep, phraseStart } from '../song/structure.ts';
+import type { Sprites } from '../sprites.ts';
+import type { ScreenLayout } from '../Viewport.ts';
+import { COLORS } from './colors.ts';
+import { drawLyrics } from './Lyrics.ts';
+import { drawCenteredText, drawText } from './PixelFont.ts';
+import { drawIntro, drawPauseOverlay, drawResultScreen, drawTitleScreen } from './screens.ts';
+import { ACCURACY_TEXTS, RATING_TEXTS, TEXTS } from './texts.ts';
+import { TIMELINE_BOTTOM, Timeline } from './Timeline.ts';
+
+interface Feedback {
+  text: string;
+  color: string;
+  shownAt: number;
+}
+
+const FEEDBACK_SECONDS = 0.7;
+const SMALLEST_SHOWN_COMBO = 5;
+
+export class Hud {
+  private readonly context: CanvasRenderingContext2D;
+  private readonly timeline: Timeline;
+  private readonly ornamentIcon: HTMLImageElement;
+  private feedback: Feedback | null = null;
+
+  constructor(canvas: HTMLCanvasElement, sprites: Sprites) {
+    this.context = canvas.getContext('2d')!;
+    this.timeline = new Timeline(this.context, sprites);
+    this.ornamentIcon = sprites.tree.ornament.image;
+  }
+
+  clearFeedback() {
+    this.feedback = null;
+  }
+
+  /** Shows a short comment about what the player just did. */
+  showFeedback(event: GameEvent, seconds: number) {
+    const show = (text: string, color: string) => {
+      this.feedback = { text, color, shownAt: seconds };
+    };
+    if (event.type === 'noteHit') {
+      const color = event.accuracy === 'perfect' ? COLORS.yellow : COLORS.lightBlue;
+      show(ACCURACY_TEXTS[event.accuracy], color);
+    } else if (event.type === 'strayTap') {
+      show(TEXTS.strayTap, COLORS.red);
+    } else if (event.type === 'phraseFinished') {
+      const { rating } = event;
+      const isPassed = rating === 'flawless' || rating === 'passed';
+      const passedColor = rating === 'flawless' ? COLORS.yellow : COLORS.green;
+      show(RATING_TEXTS[rating], isPassed ? passedColor : COLORS.red);
+    }
+  }
+
+  draw(layout: ScreenLayout, view: GameView) {
+    const { context } = this;
+    context.clearRect(0, 0, layout.width, layout.height);
+    if (!view.round || view.state === 'title' || view.state === 'loading') {
+      drawTitleScreen(context, layout, view);
+      return;
+    }
+    this.drawStatusBar(layout, view, view.round);
+    if (view.state === 'result') {
+      drawResultScreen(context, layout, view, view.round);
+      return;
+    }
+    this.drawSong(layout, view, view.round);
+    if (view.state === 'paused') drawPauseOverlay(context, layout);
+  }
+
+  private drawStatusBar(layout: ScreenLayout, view: GameView, round: Readonly<RhythmRound>) {
+    const { context } = this;
+    const { width, safeTop } = layout;
+    const y = safeTop + 9;
+    drawText(context, `${round.score}`, 6, y, { color: COLORS.yellow });
+    context.drawImage(this.ornamentIcon, Math.round(width / 2) - 22, safeTop + 3, 16, 17);
+    drawText(context, `${round.ornaments}/${round.song.phrases.length}`, width / 2 - 4, y);
+    const roundText = TEXTS.round(view.roundNumber);
+    drawText(context, roundText, width - 6, y, { align: 'right', color: COLORS.lightBlue });
+  }
+
+  private drawSong(layout: ScreenLayout, view: GameView, round: Readonly<RhythmRound>) {
+    const { context } = this;
+    const { step } = view;
+    // The first phrase is visible already during the intro and the last one until the end.
+    const lastPhrase = round.song.phrases.length - 1;
+    const currentPhrase = Math.floor((step - INTRO_STEPS) / STEPS_PER_PHRASE);
+    const phraseIndex = Math.max(0, Math.min(lastPhrase, currentPhrase));
+    const stepInPhrase = step - phraseStart(phraseIndex);
+
+    this.timeline.draw(layout, round, phraseIndex, stepInPhrase);
+    const y = layout.safeTop + TIMELINE_BOTTOM;
+
+    if (step < INTRO_STEPS) {
+      drawIntro(context, layout, step);
+    } else if (step < endStep(round.song)) {
+      drawLyrics(context, layout, round, phraseIndex, stepInPhrase);
+      if (stepInPhrase >= 13 && stepInPhrase < 17) {
+        drawCenteredText(context, TEXTS.yourTurn, y + 10, 3, COLORS.yellow);
+      }
+    }
+
+    // "Your turn" needs the same place just before the response.
+    const isPlaceFree = stepInPhrase < 13 || stepInPhrase >= 16;
+    if (isPlaceFree) this.drawFeedback(y + 12, view.seconds);
+
+    if (round.combo >= SMALLEST_SHOWN_COMBO) {
+      const style = { align: 'right', color: COLORS.orange } as const;
+      drawText(context, TEXTS.combo(round.combo), layout.width - 6, y + 36, style);
+    }
+  }
+
+  private drawFeedback(y: number, seconds: number) {
+    if (!this.feedback) return;
+    const { text, color, shownAt } = this.feedback;
+    const age = seconds - shownAt;
+    if (age >= FEEDBACK_SECONDS) return;
+    const rise = Math.min(age * 30, 6);
+    drawCenteredText(this.context, text, y - rise, 2, color);
+  }
+}
