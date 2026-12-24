@@ -2,7 +2,7 @@
  * The conductor: moves between the game's states and passes events from the rules to the sound,
  * the stage and the HUD.
  *
- *   title ──> loading ──> playing ──> result ──> loading ...
+ *   title ──> menu ──> loading ──> playing ──> result ──> loading ...
  *     ▲                                 │
  *     │                                 ▼ after the last sung song
  *     │   loading <── finale <── transformation
@@ -10,15 +10,18 @@
  *     │      ▼
  *     └── playing and result, now with the two-button songs
  *
- * Everything that has music can be paused.
+ * Everything that has music can be paused. A pause and a result also lead back to the menu.
  */
 import { GameAudio } from './audio/GameAudio.ts';
-import type { GameState, GameView } from './GameView.ts';
-import type { HighScore } from './highScore.ts';
+import type { GameState, GameView, MenuView, ResultView } from './GameView.ts';
 import type { Hud } from './hud/Hud.ts';
+import { isOnMenuButton } from './hud/MenuButton.ts';
 import { isOnPauseButton } from './hud/PauseButton.ts';
+import { songAt } from './hud/songMenu.ts';
+import type { Progress } from './Progress.ts';
 import { MetalRound, type MetalEvent } from './rules/MetalRound.ts';
 import { RhythmRound } from './rules/RhythmRound.ts';
+import { starsFor } from './rules/stars.ts';
 import type { GameEvent } from './rules/types.ts';
 import { beatAt, type Lane } from './song/MetalSong.ts';
 import {
@@ -29,6 +32,7 @@ import {
   phraseAt,
   secondsPerStep,
 } from './song/structure.ts';
+import { TRANSFORMATION_ROUND, catalog } from './songs/catalog.ts';
 import { songForRound, songs, tempoForRound } from './songs/index.ts';
 import { metalSongs } from './songs/metal/index.ts';
 import type { Singer, Stage } from './stage/Stage.ts';
@@ -42,8 +46,7 @@ const RESULT_LOCK_SECONDS = 1.3;
 /** The singer changes slightly before the bar does, which prepares the player. */
 const SINGER_LEAD_STEPS = { santa: 4, elf: 2 };
 const LONGEST_FRAME_SECONDS = 0.1;
-/** The rounds are numbered: the sung songs, the transformation and the two-button songs. */
-const TRANSFORMATION_ROUND = songs.length + 1;
+const SONG_TITLES = catalog.map(({ title }) => title);
 /** A paused two-button song continues slightly earlier, so that the thumbs find the rhythm. */
 const METAL_REWIND_SECONDS = 1.5;
 
@@ -51,14 +54,18 @@ export class Game {
   private readonly stage: Stage;
   private readonly hud: Hud;
   private readonly viewport: Viewport;
-  private readonly highScore: HighScore;
+  private readonly progress: Progress;
   /** Null before the first tap and during a pause. */
   private audio: GameAudio | null = null;
   private state: GameState = 'title';
+  /** The sung songs come first, then the transformation and the two-button songs. */
   private roundNumber: number;
+  /** The title leads to the menu, unless a certain round was asked for. */
+  private skipsMenu: boolean;
+  private selectedIndex = 0;
   /** The player lost this song and is trying it again. */
   private isRetry = false;
-  private scoreBeforeRound = 0;
+  private result: ResultView | null = null;
   private round: RhythmRound | null = null;
   /** Null except during the two-button songs. */
   private metalRound: MetalRound | null = null;
@@ -68,16 +75,21 @@ export class Game {
   private step = 0;
   /** Null until the transformation begins. Stays still during a pause. */
   private transformationTime: number | null = null;
-  private resultShownAt = 0;
+  /** When the result was shown or the loading began. */
+  private waitingSince = 0;
   private lastFrameAt = performance.now();
 
-  /** @param firstRound for trying things out: 6 goes to the transformation, 7 to the first two-button song */
-  constructor(stage: Stage, hud: Hud, viewport: Viewport, highScore: HighScore, firstRound = 1) {
+  /**
+   * @param firstRound for trying things out, starts without the menu: 6 goes to the
+   *   transformation, 7 to the first two-button song
+   */
+  constructor(stage: Stage, hud: Hud, viewport: Viewport, progress: Progress, firstRound?: number) {
     this.stage = stage;
     this.hud = hud;
     this.viewport = viewport;
-    this.highScore = highScore;
-    this.roundNumber = firstRound;
+    this.progress = progress;
+    this.roundNumber = firstRound ?? 1;
+    this.skipsMenu = firstRound !== undefined;
   }
 
   get view(): GameView {
@@ -96,9 +108,21 @@ export class Game {
         songNumber: this.roundNumber - TRANSFORMATION_ROUND,
         songCount: metalSongs.length,
       },
-      highScore: this.highScore.value,
-      canContinue: seconds - this.resultShownAt > RESULT_LOCK_SECONDS,
+      menu: this.state === 'menu' ? this.menuView : null,
+      result: this.state === 'result' ? this.result : null,
+      canContinue: seconds - this.waitingSince > RESULT_LOCK_SECONDS,
     };
+  }
+
+  private get menuView(): MenuView {
+    const unlocked = this.progress.countUnlocked(SONG_TITLES);
+    const songs = catalog.map(({ title, isMetal }, index) => ({
+      title,
+      isMetal,
+      isUnlocked: index < unlocked,
+      record: this.progress.recordOf(title),
+    }));
+    return { songs, selectedIndex: this.selectedIndex };
   }
 
   /** @param position where the page was touched, if it was */
@@ -113,6 +137,7 @@ export class Game {
 
   /** One of the two buttons was pressed. */
   press(timestamp: number, lane: Lane) {
+    if (this.state === 'menu') this.moveSelection(lane === 'left' ? -1 : 1);
     if (this.state !== 'playing' || !this.metalRound) return;
     this.hud.showPress(lane, performance.now() / 1000);
     this.handleMetalEvents(this.metalRound.press(lane, this.audio!.songTimeAt(timestamp)));
@@ -120,8 +145,14 @@ export class Game {
 
   confirm(position?: Point) {
     // Loading can be retried, in case the system refused to start the sound.
-    if (this.state === 'title' || this.state === 'loading') {
+    if (this.state === 'loading' || (this.state === 'title' && this.skipsMenu)) {
       void this.startRound();
+    } else if (this.state === 'title') {
+      this.showMenu();
+    } else if (this.state === 'menu') {
+      this.chooseSong(position);
+    } else if (this.isMenuButtonAt(position)) {
+      this.showMenu();
     } else if (this.state === 'paused') {
       void this.resume();
     } else if (this.state === 'playing' && this.isPauseButtonAt(position)) {
@@ -134,8 +165,17 @@ export class Game {
     }
   }
 
+  /** Moves up or down in the menu. */
+  moveSelection(change: number) {
+    if (this.state !== 'menu') return;
+    const last = this.progress.countUnlocked(SONG_TITLES) - 1;
+    this.selectedIndex = Math.min(last, Math.max(0, this.selectedIndex + change));
+  }
+
   togglePause() {
-    if (this.state === 'paused') void this.resume();
+    if (this.state === 'menu') this.state = 'title';
+    else if (this.view.result && this.view.canContinue) this.showMenu();
+    else if (this.state === 'paused') void this.resume();
     else this.pause();
   }
 
@@ -181,6 +221,13 @@ export class Game {
     return isOnPauseButton(this.viewport.toPixels(position), this.viewport.layout);
   }
 
+  /** The button is shown during a pause and after a song. */
+  private isMenuButtonAt(position?: Point): boolean {
+    const isShown = this.state === 'paused' || (this.state === 'result' && this.view.canContinue);
+    if (!position || !isShown) return false;
+    return isOnMenuButton(this.viewport.toPixels(position), this.viewport.layout);
+  }
+
   private laneAt(position: Point): Lane {
     const isLeft = this.viewport.toPixels(position).x < this.viewport.layout.width / 2;
     return isLeft ? 'left' : 'right';
@@ -192,26 +239,47 @@ export class Game {
   }
 
   private leaveResult() {
-    const { won, score } = this.metalRound ?? this.round!;
+    const { won } = this.metalRound ?? this.round!;
     if (won && this.roundNumber === TRANSFORMATION_ROUND + metalSongs.length) {
-      this.returnToTitle();
+      this.stopShow();
+      this.state = 'title';
       return;
     }
     this.isRetry = !won;
-    if (won) {
-      this.scoreBeforeRound = score;
-      this.roundNumber++;
-    }
+    if (won) this.roundNumber++;
     void this.startRound();
   }
 
-  private returnToTitle() {
-    this.audio!.close();
+  /** The song that was just played is selected, or the newest one when coming from the title. */
+  private showMenu() {
+    const playedIndex = catalog.findIndex(({ round }) => round === this.roundNumber);
+    const newestIndex = this.progress.countUnlocked(SONG_TITLES) - 1;
+    const isFromTitle = this.state === 'title';
+    this.selectedIndex = isFromTitle || playedIndex < 0 ? newestIndex : playedIndex;
+    this.stopShow();
+    this.state = 'menu';
+  }
+
+  private chooseSong(position?: Point) {
+    const index = position
+      ? songAt(this.viewport.toPixels(position), catalog.length, this.viewport.layout)
+      : this.selectedIndex;
+    if (index === null || index >= this.progress.countUnlocked(SONG_TITLES)) return;
+    this.selectedIndex = index;
+    const { round, title } = catalog[index];
+    // Nobody should miss the transformation, which also tells how the two buttons work.
+    const isFirstMetalSong = round === TRANSFORMATION_ROUND + 1;
+    const isNew = this.progress.recordOf(title).score === 0;
+    this.roundNumber = isFirstMetalSong && isNew ? TRANSFORMATION_ROUND : round;
+    void this.startRound();
+  }
+
+  /** Everything returns to how it was before the first song. */
+  private stopShow() {
+    this.audio?.close();
     this.audio = null;
-    this.state = 'title';
-    this.roundNumber = 1;
+    this.skipsMenu = false;
     this.isRetry = false;
-    this.scoreBeforeRound = 0;
     this.round = null;
     this.metalRound = null;
     this.transformationTime = null;
@@ -221,6 +289,7 @@ export class Game {
 
   private async startRound() {
     this.state = 'loading';
+    this.waitingSince = performance.now() / 1000;
     if (!(await this.openAudio())) return;
     if (this.roundNumber === TRANSFORMATION_ROUND) {
       this.startTransformation();
@@ -233,7 +302,7 @@ export class Game {
 
     const song = songForRound(this.roundNumber);
     const tempo = tempoForRound(song, this.roundNumber);
-    this.round = new RhythmRound(song, tempo, this.scoreBeforeRound);
+    this.round = new RhythmRound(song, tempo);
     this.tempo = tempo;
     this.songTime = 0;
     this.step = 0;
@@ -280,7 +349,7 @@ export class Game {
 
   private startMetalSong() {
     const index = Math.min(this.roundNumber - TRANSFORMATION_ROUND, metalSongs.length) - 1;
-    this.metalRound = new MetalRound(metalSongs[index], this.scoreBeforeRound);
+    this.metalRound = new MetalRound(metalSongs[index]);
     this.transformationTime = null;
     this.songTime = 0;
     this.audio!.startMetalSong(this.metalRound.song);
@@ -308,7 +377,7 @@ export class Game {
       switch (event.type) {
         case 'laneHit':
           this.audio!.setGuitarsAudible(true);
-          this.stage.sing(event.lane === 'left' ? 'santa' : 'elf', seconds);
+          this.stage.strum(event.lane === 'left' ? 'santa' : 'elf', seconds);
           break;
         case 'laneMissed':
           this.audio!.setGuitarsAudible(false);
@@ -317,12 +386,9 @@ export class Game {
           this.audio!.playStrayTap();
           break;
         case 'metalFinished':
-          this.state = 'result';
-          this.resultShownAt = seconds;
+          this.showResult(this.metalRound!, seconds);
           this.stage.finishRound(event.won, seconds);
           if (!event.won) this.audio!.stopMetalSong();
-          this.highScore.record(this.metalRound!.score);
-          this.highScore.save();
           break;
       }
     }
@@ -369,7 +435,6 @@ export class Game {
 
   private handleEvents(events: GameEvent[]) {
     for (const event of events) this.handleEvent(event);
-    this.highScore.record(this.round!.score);
   }
 
   private handleEvent(event: GameEvent) {
@@ -401,12 +466,19 @@ export class Game {
   }
 
   private finishRound(won: boolean, seconds: number) {
-    this.state = 'result';
-    this.resultShownAt = seconds;
+    this.showResult(this.round!, seconds);
     this.stage.finishRound(won, seconds);
     this.audio!.playResult(this.round!.song, won);
-    this.highScore.record(this.round!.score);
-    this.highScore.save();
+  }
+
+  private showResult(round: RhythmRound | MetalRound, seconds: number) {
+    const { score, won, song } = round;
+    const stars = starsFor(round);
+    const isNewRecord = this.progress.save(song.title, { score, stars, won });
+    const { score: highScore } = this.progress.recordOf(song.title);
+    this.result = { stars, highScore, isNewRecord };
+    this.state = 'result';
+    this.waitingSince = seconds;
   }
 
   private currentSinger(): Singer | null {

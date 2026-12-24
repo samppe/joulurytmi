@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Game } from '../src/Game.ts';
+import { Progress } from '../src/Progress.ts';
+import { catalog } from '../src/songs/catalog.ts';
+import { metalSongs } from '../src/songs/metal/index.ts';
 
 /** Imitates a browser's AudioContext, including its bad habits when headphones are removed. */
 class FakeAudioContext {
@@ -71,6 +74,7 @@ function fakeNode(): object {
 
 let milliseconds = 0;
 let game: Game;
+let progress: Progress;
 
 const layout = { width: 240, height: 520, safeTop: 20, safeBottom: 0, isPortrait: true };
 const viewport = { layout, toPixels: (position: object) => position };
@@ -81,19 +85,20 @@ beforeEach(() => {
   milliseconds = 1000;
   performance.now = () => milliseconds;
   FakeAudioContext.all = [];
+  const stored = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+  };
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true });
+  progress = new Progress();
   Object.assign(globalThis, { AudioContext: FakeAudioContext, document: { hidden: false } });
-  game = createGame();
+  game = createGame(1);
 });
 
 function createGame(firstRound?: number) {
   const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
-  return new Game(
-    ignoreEverything,
-    ignoreEverything,
-    viewport as never,
-    ignoreEverything,
-    firstRound,
-  );
+  return new Game(ignoreEverything, ignoreEverything, viewport as never, progress, firstRound);
 }
 
 function play(seconds: number) {
@@ -215,12 +220,12 @@ test('the pause key pauses and continues, but does nothing on the title screen',
   assert.equal(game.view.state, 'playing');
 });
 
-test('a lost song is played again with the score it started with', async () => {
+test('a lost song is played again, and every song has its own score', async () => {
   await confirm();
   playSongPerfectly();
   assert.ok(game.view.round!.won);
-  const scoreAfterFirstSong = game.view.round!.score;
-  assert.ok(scoreAfterFirstSong > 0);
+  const scoreOfFirstSong = game.view.round!.score;
+  assert.deepEqual(game.view.result, { stars: 3, highScore: scoreOfFirstSong, isNewRecord: true });
 
   await confirm();
   assert.equal(game.view.roundNumber, 2);
@@ -232,7 +237,8 @@ test('a lost song is played again with the score it started with', async () => {
 
   await confirm();
   assert.equal(game.view.roundNumber, 2);
-  assert.equal(game.view.round!.score, scoreAfterFirstSong);
+  assert.equal(game.view.round!.score, 0);
+  assert.equal(progress.recordOf(catalog[0].title).score, scoreOfFirstSong);
 });
 
 test('winning the last sung song leads through the transformation to the two buttons', async () => {
@@ -240,7 +246,6 @@ test('winning the last sung song leads through the transformation to the two but
   await confirm();
   assert.ok(game.view.isLastSong);
   playSongPerfectly();
-  const { score } = game.view.round!;
   await confirm();
   assert.equal(game.view.state, 'transformation');
   await confirm();
@@ -250,7 +255,6 @@ test('winning the last sung song leads through the transformation to the two but
   await confirm();
   assert.equal(game.view.state, 'playing');
   assert.equal(game.view.metal!.songNumber, 1);
-  assert.equal(game.view.metal!.round.score, score);
 });
 
 const LEFT_THUMB = { x: 40, y: 480 };
@@ -273,7 +277,7 @@ function playMetalSongPerfectly() {
 }
 
 test('the last two-button song leads back to the title', async () => {
-  game = createGame(9);
+  game = createGame(6 + metalSongs.length);
   await confirm();
   playMetalSongPerfectly();
   const { round } = game.view.metal!;
@@ -282,10 +286,63 @@ test('the last two-button song leads back to the title', async () => {
   await confirm();
   assert.equal(game.view.state, 'title');
   assert.equal(game.view.metal, null);
-  play(1);
+});
+
+const win = (index: number) =>
+  progress.save(catalog[index].title, { score: 100, stars: 1, won: true });
+const isUnlocked = () => game.view.menu!.songs.map((song) => song.isUnlocked);
+
+test('the menu opens songs up to the first one that has not been won', async () => {
+  game = createGame();
   await confirm();
-  assert.equal(game.view.roundNumber, 1);
-  assert.equal(game.view.round!.score, 0);
+  assert.equal(game.view.state, 'menu');
+  assert.deepEqual(isUnlocked().slice(0, 3), [true, false, false]);
+  win(0);
+  win(1);
+  assert.deepEqual(isUnlocked().slice(0, 4), [true, true, true, false]);
+
+  game.moveSelection(99);
+  await confirm();
+  assert.equal(game.view.state, 'playing');
+  assert.equal(game.view.roundNumber, 3);
+});
+
+test('only open songs can be chosen by touching', async () => {
+  game = createGame();
+  await confirm();
+  game.confirm({ x: 120, y: 20 + 32 + 40 * 5 + 10 });
+  assert.equal(game.view.state, 'menu');
+  game.confirm({ x: 120, y: 20 + 32 + 10 });
+  assert.equal(game.view.state, 'loading');
+});
+
+test('the first two-button song begins with the transformation until it has been played', async () => {
+  const lastSungSong = catalog.findLastIndex((song) => !song.isMetal);
+  win(lastSungSong);
+  game = createGame();
+  await confirm();
+  await confirm();
+  assert.equal(game.view.state, 'transformation');
+
+  win(lastSungSong + 1);
+  game = createGame();
+  await confirm();
+  game.moveSelection(-1);
+  await confirm();
+  assert.equal(game.view.metal!.songNumber, 1);
+});
+
+test('the menu button leaves a paused song without saving it', async () => {
+  const menuButton = { x: 120, y: 500 };
+  await confirm();
+  play(12);
+  game.confirm(menuButton);
+  assert.equal(game.view.state, 'playing');
+  game.pause();
+  game.confirm(menuButton);
+  assert.equal(game.view.state, 'menu');
+  assert.equal(game.view.round, null);
+  assert.equal(progress.recordOf(catalog[0].title).score, 0);
 });
 
 test('a lost two-button song is played again', async () => {

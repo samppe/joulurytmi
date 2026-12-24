@@ -17,6 +17,9 @@ export const STRAY_TAP_PENALTY = 0.5;
 /** Share of the song's phrases that must earn an ornament to win the round. */
 export const ORNAMENTS_TO_WIN_RATIO = 10 / 16;
 
+/** Share of the notes that must be hit in a won song for one, two and three stars. */
+export const STAR_RATIOS = [0.6, 0.8, 0.95];
+
 /** Beats per minute added on every new round, and the upper limit. */
 export const TEMPO = { increasePerRound: 10, max: 146 };
 

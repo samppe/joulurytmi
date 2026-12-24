@@ -32,7 +32,7 @@ export class RhythmRound {
   readonly song: Song;
   readonly notes: readonly Note[];
   readonly ornamentsToWin: number;
-  score: number;
+  score = 0;
   /** Consecutive notes hit. */
   combo = 0;
   ornaments = 0;
@@ -44,12 +44,15 @@ export class RhythmRound {
   private lastSungSyllable = '';
   private finished = false;
 
-  constructor(song: Song, tempo: number, startingScore = 0) {
+  constructor(song: Song, tempo: number) {
     this.song = song;
-    this.score = startingScore;
     this.ornamentsToWin = Math.ceil(song.phrases.length * ORNAMENTS_TO_WIN_RATIO);
     this.secondsPerStep = secondsPerStep(tempo);
     this.notes = createNotes(song, this.secondsPerStep);
+  }
+
+  get hits(): number {
+    return this.notes.filter(isHit).length;
   }
 
   /** The player tapped at the given song time. */
@@ -151,13 +154,15 @@ export class RhythmRound {
 
   private ratePhrase(phraseIndex: number): PhraseRating {
     const notes = this.notes.filter((note) => note.phraseIndex === phraseIndex);
-    const hits = notes.filter((note) => note.result === 'good' || note.result === 'perfect').length;
+    const hits = notes.filter(isHit).length;
     if (hits === notes.length && this.strayTaps === 0) return 'flawless';
     const ratio = (hits - this.strayTaps * STRAY_TAP_PENALTY) / notes.length;
     if (ratio >= PHRASE_PASS_RATIO) return 'passed';
     return ratio > PHRASE_WEAK_RATIO ? 'weak' : 'failed';
   }
 }
+
+const isHit = ({ result }: Note) => result === 'good' || result === 'perfect';
 
 /** The player repeats every phrase one bar after Santa. */
 function createNotes(song: Song, stepSeconds: number): Note[] {

@@ -7,6 +7,9 @@ After five songs the show turns into winter metal, and the game changes too: not
 lanes, and you press the left and right button with your thumbs. On a keyboard, use the arrow keys
 or F and J.
 
+Winning a song opens the next one in the song menu. The game remembers the best score of every song
+and rates it with up to three stars.
+
 The whole game is a single HTML file that works offline. Play it at
 <https://samppe.github.io/joulurytmi/>.
 
@@ -39,8 +42,11 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 - **`rules/RhythmRound.ts`** contains the rules. It is told the time and the taps, and it answers
   with a list of events. It does not know about sound, graphics or the browser.
 - **`rules/MetalRound.ts`** contains the rules of the two-button songs in the same way.
-- **`Game.ts`** moves between the title, the songs, the results and the finale, and passes the events
-  on. A lost song is played again.
+- **`rules/stars.ts`** turns the result of either kind of song into stars.
+- **`Progress.ts`** remembers the best results in the browser's `localStorage`. They are stored by the
+  title of the song, so changing a title loses its record.
+- **`Game.ts`** moves between the title, the song menu, the songs, the results and the finale, and
+  passes the events on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
 - **`song/`** explains how songs are written and laid out in time. **`songs/`** holds the songs.
 - **`story/`** describes how the show turns from Christmas into black metal: `looks.ts` tells what
@@ -56,7 +62,8 @@ phrase takes two bars: Santa's call and the player's response.
 ### Add a song or change the lyrics
 
 Copy `src/songs/kulkuset.ts`, change it and add it to the list in `src/songs/index.ts`. Winning
-a song leads to the next one in the list. Add a look for the new song to `src/story/looks.ts` too. To hear a certain song first, open the game with its number:
+a song leads to the next one in the list. Add a look for the new song to `src/story/looks.ts` too.
+To hear a certain song first, even if it is not open yet, open the game with its number:
 <http://localhost:8080/?song=3>.
 
 ```ts
@@ -100,7 +107,7 @@ These songs are in `src/songs/metal/`. A song is a list of sections, each with i
 ```
 
 - `riff` has notes and their lengths in steps. `E2` is a ringing power chord, `e2` a short muted
-  note and `-` a rest. `lead` is the melody guitar.
+  note and `-` a rest. `E2:2/3` is one note of a triplet. `lead` is the melody guitar.
 - `buttons` has one character per step: `L`, `R`, `B` for both, or a dot.
 - `riff`, `lead` and `buttons` repeat until the section ends. Their length must be full bars.
 - The drum patterns are in `src/song/MetalSong.ts`.
@@ -130,8 +137,14 @@ Edit the PNG files in `assets/` with any image editor and build again. Turn off 
 - `ornament.png` and `star.png` are pale because the game colors them.
 - The sky, the snowfall, the confetti and the font are made in code.
 
+### Change the version number
+
+The title screen shows the `version` in `package.json`. To raise it, run
+`npm version minor --no-git-tag-version` and build the game.
+
 ### Change the difficulty
 
 Timing windows, points, the winning limit and the tempo are in `src/config.ts`. The starting tempo
 of each song is in the song's own file. `METAL` in `config.ts` has the settings of the two-button
-songs, such as how much energy a missed note takes.
+songs, such as how much energy a missed note takes. `STAR_RATIOS` tells what
+share of the notes each star needs.

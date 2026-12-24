@@ -28,9 +28,11 @@ export interface Look {
   readonly tree: 'gold' | 'chains' | 'paint' | 'metal';
   readonly amplifiers: 'none' | 'one' | 'wall';
   readonly landscape: Outfit;
-  readonly sky: 'christmas' | 'cold' | 'metal' | 'aurora' | 'polarNight';
+  readonly sky: 'christmas' | 'cold' | 'metal' | 'aurora' | 'polarNight' | 'frozenHell' | 'party';
   /** The two-button songs have no star or colorful confetti, and need room for the buttons. */
   readonly isConcert: boolean;
+  /** The grand finale: the star shines again and every hit throws confetti. */
+  readonly isParty: boolean;
   /** The star flashes in icy blue once when the song ends. */
   readonly starGlint: boolean;
   readonly sound: Sound;
@@ -49,6 +51,7 @@ export const CHRISTMAS: Look = {
   landscape: 'christmas',
   sky: 'christmas',
   isConcert: false,
+  isParty: false,
   starGlint: false,
   sound: {
     drumWeight: 0,
@@ -129,6 +132,8 @@ export const METAL_SONG_LOOKS: readonly Look[] = [
   change(concert, { sky: 'aurora' }),
   concert,
   change(concert, { sky: 'polarNight' }),
+  change(concert, { sky: 'frozenHell' }),
+  change(concert, { sky: 'party', isParty: true }),
 ];
 
 /**

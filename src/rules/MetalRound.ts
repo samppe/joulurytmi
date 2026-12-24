@@ -19,7 +19,7 @@ export type MetalEvent =
 export class MetalRound {
   readonly song: MetalSong;
   readonly notes: readonly LaneNote[];
-  score: number;
+  score = 0;
   /** Consecutive notes hit. */
   combo = 0;
   longestCombo = 0;
@@ -28,9 +28,8 @@ export class MetalRound {
   won = false;
   private isFinished = false;
 
-  constructor(song: MetalSong, startingScore = 0) {
+  constructor(song: MetalSong) {
     this.song = song;
-    this.score = startingScore;
     this.notes = song.buttons.map((note) => ({ ...note, result: 'pending' }));
   }
 

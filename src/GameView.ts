@@ -1,9 +1,10 @@
 /** A read-only picture of the game for drawing the HUD. */
 import type { MetalRound } from './rules/MetalRound.ts';
+import type { SongRecord } from './Progress.ts';
 import type { RhythmRound } from './rules/RhythmRound.ts';
 
 export type GameState =
-  'title' | 'loading' | 'playing' | 'paused' | 'result' | 'transformation' | 'finale';
+  'title' | 'menu' | 'loading' | 'playing' | 'paused' | 'result' | 'transformation' | 'finale';
 
 /** A two-button song that is being played. */
 export interface MetalView {
@@ -13,6 +14,25 @@ export interface MetalView {
   /** 1 is the first one. */
   readonly songNumber: number;
   readonly songCount: number;
+}
+
+export interface MenuSong {
+  readonly title: string;
+  readonly isMetal: boolean;
+  readonly isUnlocked: boolean;
+  readonly record: SongRecord;
+}
+
+export interface MenuView {
+  readonly songs: readonly MenuSong[];
+  readonly selectedIndex: number;
+}
+
+/** How a finished song went. */
+export interface ResultView {
+  readonly stars: number;
+  readonly highScore: number;
+  readonly isNewRecord: boolean;
 }
 
 export interface GameView {
@@ -29,7 +49,13 @@ export interface GameView {
   readonly isLastSong: boolean;
   /** Null during the sung songs and the transformation. */
   readonly metal: MetalView | null;
-  readonly highScore: number;
-  /** False for a moment after a round, so that a late tap does not skip the result. */
+  /** Null except when the songs are listed. */
+  readonly menu: MenuView | null;
+  /** Null except after a song. */
+  readonly result: ResultView | null;
+  /**
+   * False for a moment after a round, so that a late tap does not skip the result. While loading,
+   * true means that the sound has not started and needs another tap.
+   */
   readonly canContinue: boolean;
 }

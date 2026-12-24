@@ -2,6 +2,8 @@
 import { build } from 'esbuild';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
+const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+
 const bundle = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -10,6 +12,7 @@ const bundle = await build({
   format: 'iife',
   target: 'es2020',
   charset: 'utf8',
+  define: { GAME_VERSION: JSON.stringify(version) },
   loader: { '.png': 'dataurl' },
 });
 

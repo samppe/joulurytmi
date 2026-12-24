@@ -1,8 +1,8 @@
 /** Builds the parts of the game, connects them and runs the main loop. */
 import { Game } from './Game.ts';
-import { HighScore } from './highScore.ts';
 import { Hud } from './hud/Hud.ts';
 import { listenForInput } from './Input.ts';
+import { Progress } from './Progress.ts';
 import { loadSprites } from './sprites.ts';
 import { Stage } from './stage/Stage.ts';
 import { Viewport } from './Viewport.ts';
@@ -22,14 +22,16 @@ async function main() {
 
   // For trying out songs: index.html?song=3 begins from the third one, and the number
   // after the last song begins from the transformation. The two-button songs come after it.
-  const songNumber = Number(new URLSearchParams(location.search).get('song')) || 1;
-  const firstRound = Math.max(1, Math.floor(songNumber));
-  const game = new Game(stage, hud, viewport, new HighScore(), firstRound);
+  // Otherwise the player chooses from the songs that are open.
+  const songNumber = Math.floor(Number(new URLSearchParams(location.search).get('song')));
+  const firstRound = songNumber >= 1 ? songNumber : undefined;
+  const game = new Game(stage, hud, viewport, new Progress(), firstRound);
   listenForInput({
     onTap: (timestamp, position) => game.tap(timestamp, position),
     onLaneKey: (timestamp, lane) => game.press(timestamp, lane),
     onConfirm: (position) => game.confirm(position),
     onTogglePause: () => game.togglePause(),
+    onMove: (change) => game.moveSelection(change),
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) game.pause();

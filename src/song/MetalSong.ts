@@ -22,7 +22,7 @@ export interface SectionNotation {
   tempo: number | [number, number];
   drums: keyof typeof DRUM_PATTERNS;
   /**
-   * Notes and their lengths in steps: 'E2:4 e2:2 -:2'. A capital letter is a ringing power chord,
+   * Notes and their lengths in steps: 'E2:4 e2:2 -:2', or 'E2:2/3' for a triplet. A capital letter is a ringing power chord,
    * a small letter a short muted note and a hyphen a rest. Repeated until the section ends, like
    * the lead and the buttons.
    */
@@ -71,6 +71,8 @@ const DRUM_PATTERNS = {
   march: { kick: 'x.......x.......', snare: '....x.......x...', hiHat: 'x...x...x...x...' },
   rock: { kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hiHat: 'x.x.x.x.x.x.x.x.' },
   gallop: { kick: 'x.xxx.xxx.xxx.xx', snare: '....x.......x...', hiHat: 'x.x.x.x.x.x.x.x.' },
+  polka: { kick: 'x...x...x...x...', snare: '..x...x...x...x.', hiHat: 'x.x.x.x.x.x.x.x.' },
+  thrash: { kick: 'x.x...x.x.x...x.', snare: '....x.......x...', hiHat: 'x.x.x.x.x.x.x.x.' },
   doubleKick: { kick: 'xxxxxxxxxxxxxxxx', snare: '....x.......x...', hiHat: 'x...x...x...x...' },
   blast: { kick: 'x.x.x.x.x.x.x.x.', snare: '.x.x.x.x.x.x.x.x', hiHat: 'x.x.x.x.x.x.x.x.' },
   half: { kick: 'x.....x...x.....', snare: '........x.......', crash: 'x...x...x...x...' },
@@ -111,7 +113,7 @@ export function defineMetalSong({ title, composer, sections }: MetalSongNotation
     const start = stepTimes.length - 1;
     const stepCount = section.bars * STEPS_PER_BAR;
     addSteps(stepCount, tempoRange(section));
-    const timeAt = (step: number) => stepTimes[Math.min(start + step, stepTimes.length - 1)];
+    const timeAt = (step: number) => timeOfStep(stepTimes, start + step);
 
     for (const { step, length, midi, isMuted } of parseLine(section.riff, stepCount, fail)) {
       const time = timeAt(step);
@@ -155,6 +157,17 @@ export function defineMetalSong({ title, composer, sections }: MetalSongNotation
   return { title, composer, buttons, riff, lead, drums, stepTimes, duration };
 }
 
+/** Steps may be fractions because of triplets. */
+function timeOfStep(stepTimes: readonly number[], step: number): number {
+  const previous = Math.floor(step);
+  if (previous >= stepTimes.length - 1) return stepTimes.at(-1)!;
+  const stepSeconds = stepTimes[previous + 1] - stepTimes[previous];
+  return stepTimes[previous] + (step - previous) * stepSeconds;
+}
+
+/** Three thirds do not add up to exactly one on a computer. */
+const withoutRoundingError = (step: number) => Math.round(step * 1000) / 1000;
+
 /** Position in the song in beats, for dancing. */
 export function beatAt({ stepTimes }: MetalSong, time: number): number {
   if (time <= 0) return 0;
@@ -180,11 +193,12 @@ function parseLine(line: string, stepCount: number, fail: (problem: string) => n
   if (tokens.length === 0) return [];
   const notes = tokens.map((token) => {
     const [name, lengthText] = token.split(':');
-    const length = Number(lengthText);
-    if (!Number.isInteger(length) || length < 1) fail(`"${token}" has no length`);
+    const [steps, divisor = 1] = (lengthText ?? '').split('/').map(Number);
+    const length = steps / divisor;
+    if (!(length > 0 && length < Infinity)) fail(`"${token}" has no length`);
     return { name, length };
   });
-  const lineLength = notes.reduce((sum, { length }) => sum + length, 0);
+  const lineLength = withoutRoundingError(notes.reduce((sum, { length }) => sum + length, 0));
   // A short figure may also be repeated within a bar.
   if (lineLength % STEPS_PER_BAR && STEPS_PER_BAR % lineLength)
     fail(`"${line}" has ${lineLength} steps, not full bars`);
@@ -202,7 +216,7 @@ function parseLine(line: string, stepCount: number, fail: (problem: string) => n
         isMuted,
       });
     }
-    step += length;
+    step = withoutRoundingError(step + length);
   }
   return result;
 }

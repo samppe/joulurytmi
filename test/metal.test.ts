@@ -36,6 +36,13 @@ test('places buttons and guitars in time', () => {
   assert.equal(beatAt(song, 2.25), 4.5);
 });
 
+test('a triplet divides two steps into three notes', () => {
+  const { lead } = define({ lead: 'E5:2/3 F5:2/3 G5:2/3 A5:14' });
+  const times = lead.slice(0, 4).map(({ time }) => time.toFixed(3));
+  assert.deepEqual(times, ['2.000', '2.083', '2.167', '2.250']);
+  assert.equal(lead.length, 8);
+});
+
 test('the tempo can change during a section', () => {
   const { stepTimes } = define({ tempo: [100, 200] });
   const first = stepTimes[17] - stepTimes[16];

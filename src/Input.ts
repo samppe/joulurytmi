@@ -16,6 +16,8 @@ export interface InputActions {
    */
   onConfirm(position?: Point): void;
   onTogglePause(): void;
+  /** Moves up (-1) or down (1) in a list. */
+  onMove(change: number): void;
 }
 
 const TAP_KEYS = ['Space', 'Enter'];
@@ -25,10 +27,12 @@ const LANE_KEYS: Record<string, Lane> = {
   ArrowRight: 'right',
   KeyJ: 'right',
 };
+const MOVE_KEYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
 const PAUSE_KEYS = ['Escape', 'KeyP'];
 const LONGEST_BELIEVABLE_DELAY_MS = 150;
 
-export function listenForInput({ onTap, onLaneKey, onConfirm, onTogglePause }: InputActions) {
+export function listenForInput(actions: InputActions) {
+  const { onTap, onLaneKey, onConfirm, onTogglePause, onMove } = actions;
   addEventListener('pointerdown', (event) => {
     if (event.button === 0) onTap(timestampOf(event), positionOf(event));
   });
@@ -36,6 +40,7 @@ export function listenForInput({ onTap, onLaneKey, onConfirm, onTogglePause }: I
     if (event.button === 0) onConfirm(positionOf(event));
   });
   addEventListener('keydown', (event) => {
+    if (event.code in MOVE_KEYS) onMove(MOVE_KEYS[event.code]);
     if (event.repeat) return;
     if (PAUSE_KEYS.includes(event.code)) onTogglePause();
     if (event.code in LANE_KEYS) onLaneKey(timestampOf(event), LANE_KEYS[event.code]);

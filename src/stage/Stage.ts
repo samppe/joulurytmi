@@ -95,7 +95,8 @@ export class Stage {
   }
 
   private wearAroundCharacters(look: Look) {
-    const star = look.isConcert ? 'none' : look.tree === 'metal' ? 'ice' : 'gold';
+    const metalStar = look.isConcert ? 'none' : 'ice';
+    const star = look.isParty || look.tree !== 'metal' ? 'gold' : metalStar;
     this.tree.wear(this.sprites[`${look.tree}Tree`], star);
     this.scenery.wear(look);
     this.cameraRig.showsBand = look.drums !== 'none';
@@ -128,11 +129,18 @@ export class Stage {
 
   startRound() {
     this.tree.reset();
+    this.tree.isLit = this.look.isParty;
     this.roundResult = null;
   }
 
   sing(singer: Singer, seconds: number) {
     this.puppets[singer].sing(seconds);
+  }
+
+  /** A band member plays a note that the player hit. */
+  strum(singer: Singer, seconds: number) {
+    this.sing(singer, seconds);
+    if (this.look.isParty) this.confetti.burst(singer === 'santa' ? -1.1 : 1.1, 2.2, 1, 3);
   }
 
   celebrateHit(isPerfect: boolean) {
@@ -154,7 +162,7 @@ export class Stage {
     if (this.look.starGlint) this.tree.glint(seconds);
     this.roundResult = won ? 'won' : 'lost';
     this.tree.isLit = won;
-    if (won && !this.look.isConcert) this.confetti.burst(0, 4.5, 0, 36);
+    if (won && (this.look.isParty || !this.look.isConcert)) this.confetti.burst(0, 4.5, 0, 36);
   }
 
   /** The music stops and the lights of the tree go out. The ornaments stay. */

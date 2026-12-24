@@ -4,6 +4,9 @@ import type { Accuracy, PhraseRating } from '../rules/types.ts';
 export const TEXTS = {
   title: ['JOULU', 'RYTMI'],
   instructions: ['KUUNTELE PUKKIA,', 'TOISTA RYTMI NAPAUTTAMALLA!'],
+  chooseSong: 'VALITSE BIISI',
+  songMenu: 'BIISIT',
+  lockedSong: '???',
   tapToStart: 'NAPAUTA RUUTUA',
   introInstructions: ['KUUNTELE PUKKIA,', 'SITTEN SINÄ!'],
   yourTurn: 'SINÄ!',
@@ -15,7 +18,7 @@ export const TEXTS = {
   newRecord: 'UUSI ENNÄTYS!',
   nextRound: 'NOPEAMPI KIERROS',
   afterLastSong: 'JATKA',
-  toBeContinued: 'JATKUU...',
+  grandFinale: 'RASKASTA JOULUA!',
   metalInstructions: ['KAKSI NAPPIA!', 'PAINA, KUN NUOTTI OSUU NAPPIIN'],
   metalWin: 'TALVI ON MEIDÄN!',
   metalPerfectWin: 'TÄYDELLISTÄ TUHOA!',
@@ -28,7 +31,10 @@ export const TEXTS = {
 
   round: (round: number) => `KIERROS ${round}`,
   metalSong: (number: number, count: number) => `HEVI ${number}/${count}`,
-  hits: (hits: number, total: number) => `OSUMAT ${hits}/${total}`,
+  version: (version: string) => `V${version}`,
+  // Rounded down, so that 95 % is shown only when it is enough for the third star.
+  hits: (hits: number, total: number) =>
+    `OSUMAT ${hits}/${total} - ${Math.floor((hits / total) * 100)}%`,
   longestCombo: (combo: number) => `PISIN PUTKI ${combo}`,
   multiplier: (multiplier: number) => `X${multiplier}`,
   combo: (combo: number) => `PUTKI ${combo}`,

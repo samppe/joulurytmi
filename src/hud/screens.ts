@@ -1,10 +1,12 @@
 /** The texts of each screen: title, intro, result and pause. */
-import type { GameView } from '../GameView.ts';
+import type { GameView, ResultView } from '../GameView.ts';
 import type { RhythmRound } from '../rules/RhythmRound.ts';
 import { INTRO_STEPS, STEPS_PER_BAR, STEPS_PER_BEAT } from '../song/structure.ts';
 import { COLORS } from './colors.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { drawCenteredText, drawText, letterWidth, textWidth } from './PixelFont.ts';
+import { drawMenuButton } from './MenuButton.ts';
+import { drawStars, starsWidth } from './stars.ts';
 import { TEXTS } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
@@ -27,9 +29,18 @@ export function drawTitleScreen(context: Context, layout: ScreenLayout, view: Ga
   if (isBlinkVisible(view.seconds)) {
     drawCenteredText(context, TEXTS.tapToStart, y + 32, 2, COLORS.yellow);
   }
-  if (view.highScore > 0 && isPortrait) {
-    drawCenteredText(context, TEXTS.record(view.highScore), y + 62, 1, COLORS.lightBlue);
-  }
+  const version = TEXTS.version(GAME_VERSION);
+  const versionY = height - safeBottom - 14;
+  if (isPortrait) drawCenteredText(context, version, versionY, 1, COLORS.lightBlue);
+  else
+    drawText(context, version, width - 34, versionY, { align: 'right', color: COLORS.lightBlue });
+}
+
+/** Shown if the browser did not let the sound start. */
+export function drawLoadingScreen(context: Context, layout: ScreenLayout, view: GameView) {
+  if (!view.canContinue || !isBlinkVisible(view.seconds)) return;
+  const y = layout.height - layout.safeBottom - 64;
+  drawCenteredText(context, TEXTS.tapToStart, y, 2, COLORS.yellow);
 }
 
 /** Instructions first, then a countdown during the last bar. */
@@ -49,6 +60,7 @@ export function drawResultScreen(
   layout: ScreenLayout,
   view: GameView,
   round: Readonly<RhythmRound>,
+  { stars, highScore, isNewRecord }: ResultView,
 ) {
   const { height, safeTop, safeBottom, isPortrait } = layout;
   const { won, ornaments, ornamentsToWin, score } = round;
@@ -58,20 +70,27 @@ export function drawResultScreen(
   const winText = ornaments === total ? TEXTS.perfectWin : TEXTS.win;
   const headlineColor = won ? COLORS.yellow : COLORS.pink;
   drawCenteredText(context, won ? winText : TEXTS.loss, safeTop + 28, 2, headlineColor);
+  if (won) drawCenteredStars(context, safeTop + 50, stars);
 
-  const y = height - safeBottom - (isPortrait ? 112 : 64);
+  const y = height - safeBottom - (isPortrait ? 122 : 78);
   const needed = won ? '' : TEXTS.ornamentsNeeded(ornamentsToWin);
   drawCenteredText(context, TEXTS.ornaments(ornaments, total) + needed, y, 1, COLORS.white);
-  drawCenteredText(context, TEXTS.score(score), y + 12, 1, COLORS.lightBlue);
-  const isRecord = score > 0 && score >= view.highScore;
-  const recordText = isRecord ? TEXTS.newRecord : TEXTS.record(view.highScore);
-  drawCenteredText(context, recordText, y + 24, 1, COLORS.green);
+  drawCenteredText(context, TEXTS.hits(round.hits, round.notes.length), y + 12, 1, COLORS.orange);
+  drawCenteredText(context, TEXTS.score(score), y + 24, 1, COLORS.lightBlue);
+  const recordText = isNewRecord ? TEXTS.newRecord : TEXTS.record(highScore);
+  drawCenteredText(context, recordText, y + 36, 1, COLORS.green);
 
+  if (view.canContinue) drawMenuButton(context, layout);
   if (view.canContinue && isBlinkVisible(view.seconds)) {
-    const promptY = height - safeBottom - (isPortrait ? 60 : 26);
+    const promptY = height - safeBottom - (isPortrait ? 64 : 26);
     const nextText = view.isLastSong ? TEXTS.afterLastSong : TEXTS.nextRound;
     drawCenteredText(context, won ? nextText : TEXTS.tryAgain, promptY, 2, COLORS.yellow);
   }
+}
+
+export function drawCenteredStars(context: Context, y: number, stars: number) {
+  const scale = 2;
+  drawStars(context, (context.canvas.width - starsWidth(scale)) / 2, y, stars, scale);
 }
 
 export function drawPauseOverlay(context: Context, layout: ScreenLayout) {
@@ -79,6 +98,7 @@ export function drawPauseOverlay(context: Context, layout: ScreenLayout) {
   const y = layout.height * 0.42;
   drawCenteredText(context, TEXTS.paused, y, 4, COLORS.paper);
   drawCenteredText(context, TEXTS.tapToContinue, y + 42, 1, COLORS.yellow);
+  drawMenuButton(context, layout);
 }
 
 function drawWavingText(
@@ -98,10 +118,20 @@ function drawWavingText(
 }
 
 /** Darkens the screen with a checkerboard, the way old consoles faked transparency. */
-function drawDitheredVeil(context: Context) {
-  const { width, height } = context.canvas;
+export function drawDitheredVeil(context: Context) {
+  veil ??= context.createPattern(createCheckerboard(), 'repeat')!;
+  context.fillStyle = veil;
+  context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+}
+
+let veil: CanvasPattern | undefined;
+
+function createCheckerboard(): HTMLCanvasElement {
+  const image = document.createElement('canvas');
+  image.width = image.height = 2;
+  const context = image.getContext('2d')!;
   context.fillStyle = COLORS.outline;
-  for (let y = 0; y < height; y++) {
-    for (let x = y % 2; x < width; x += 2) context.fillRect(x, y, 1, 1);
-  }
+  context.fillRect(0, 0, 1, 1);
+  context.fillRect(1, 1, 1, 1);
+  return image;
 }

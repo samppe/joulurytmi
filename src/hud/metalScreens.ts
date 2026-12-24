@@ -1,10 +1,11 @@
 /** The texts and meters of the two-button songs. */
-import type { GameView, MetalView } from '../GameView.ts';
+import type { GameView, MetalView, ResultView } from '../GameView.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
+import { drawMenuButton } from './MenuButton.ts';
 import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
-import { isBlinkVisible } from './screens.ts';
+import { drawCenteredStars, isBlinkVisible } from './screens.ts';
 import { TEXTS } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
@@ -63,23 +64,25 @@ export function drawMetalResult(
   layout: ScreenLayout,
   view: GameView,
   { round, songNumber, songCount }: MetalView,
+  { stars, highScore, isNewRecord }: ResultView,
 ) {
   const { height, safeTop, safeBottom, isPortrait } = layout;
   const isPerfect = round.hits === round.notes.length;
   const winText = isPerfect ? TEXTS.metalPerfectWin : TEXTS.metalWin;
   const headlineColor = round.won ? ICE : COLORS.pink;
   drawCenteredText(context, round.won ? winText : TEXTS.metalLoss, safeTop + 48, 2, headlineColor);
+  if (round.won) drawCenteredStars(context, safeTop + 70, stars);
 
   const isLast = songNumber === songCount;
   const y = height - safeBottom - (isPortrait ? 150 : 88);
-  if (round.won && isLast) drawCenteredText(context, TEXTS.toBeContinued, y - 26, 2, COLORS.white);
+  if (round.won && isLast) drawCenteredText(context, TEXTS.grandFinale, y - 26, 2, COLORS.white);
   drawCenteredText(context, TEXTS.hits(round.hits, round.notes.length), y, 1, COLORS.white);
   drawCenteredText(context, TEXTS.longestCombo(round.longestCombo), y + 12, 1, COLORS.orange);
   drawCenteredText(context, TEXTS.score(round.score), y + 24, 1, COLORS.lightBlue);
-  const isRecord = round.score > 0 && round.score >= view.highScore;
-  const recordText = isRecord ? TEXTS.newRecord : TEXTS.record(view.highScore);
+  const recordText = isNewRecord ? TEXTS.newRecord : TEXTS.record(highScore);
   drawCenteredText(context, recordText, y + 36, 1, COLORS.green);
 
+  if (view.canContinue) drawMenuButton(context, layout);
   if (view.canContinue && isBlinkVisible(view.seconds)) {
     const nextText = isLast ? TEXTS.backToTitle : TEXTS.nextMetalSong;
     drawCenteredText(context, round.won ? nextText : TEXTS.tryAgain, y + 58, 2, COLORS.yellow);

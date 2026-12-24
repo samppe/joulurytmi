@@ -37,6 +37,16 @@ const WEATHERS: Record<Look['sky'], Weather> = {
   cold: { ...CHRISTMAS, fog: '#263672', auroraLow: '#2878d8', auroraHigh: '#6a2cd0', wind: 0.12 },
   metal: STORM,
   aurora: { ...STORM, auroraLow: '#20d890', auroraHigh: '#187888', moonRadius: 16, wind: 0.2 },
+  frozenHell: {
+    ...STORM,
+    fog: '#4c1420',
+    sky: '#140408',
+    auroraLow: '#ff4818',
+    auroraHigh: '#a01020',
+    moonRadius: 22,
+    wind: 0.8,
+  },
+  party: { ...STORM, auroraLow: '#30f0a0', auroraHigh: '#c040e0', moonRadius: 20, wind: 0.05 },
   polarNight: { ...STORM, fog: '#2c1c3c', auroraLow: '#a02848', auroraHigh: '#481c60', wind: 0.4 },
 };
 

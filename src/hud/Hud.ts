@@ -14,7 +14,14 @@ import { drawLyrics } from './Lyrics.ts';
 import { drawMetalResult, drawMetalStatus, drawSongTitle } from './metalScreens.ts';
 import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
-import { drawIntro, drawPauseOverlay, drawResultScreen, drawTitleScreen } from './screens.ts';
+import {
+  drawIntro,
+  drawLoadingScreen,
+  drawPauseOverlay,
+  drawResultScreen,
+  drawTitleScreen,
+} from './screens.ts';
+import { drawSongMenu } from './songMenu.ts';
 import { ACCURACY_TEXTS, RATING_TEXTS, TEXTS } from './texts.ts';
 import { TIMELINE_BOTTOM, Timeline } from './Timeline.ts';
 
@@ -78,22 +85,30 @@ export class Hud {
   draw(layout: ScreenLayout, view: GameView) {
     const { context } = this;
     context.clearRect(0, 0, layout.width, layout.height);
+    if (view.state === 'loading') {
+      drawLoadingScreen(context, layout, view);
+      return;
+    }
+    if (view.menu) {
+      drawSongMenu(context, layout, view.menu);
+      return;
+    }
     if (view.transformationTime !== null) {
       drawFinale(context, layout, view, view.transformationTime, this.metalLogo);
       if (view.state === 'paused') drawPauseOverlay(context, layout);
       return;
     }
-    if (view.metal && view.state !== 'loading') {
+    if (view.metal) {
       this.drawMetal(layout, view, view.metal);
       return;
     }
-    if (!view.round || view.state === 'title' || view.state === 'loading') {
+    if (!view.round || view.state === 'title') {
       drawTitleScreen(context, layout, view);
       return;
     }
     this.drawStatusBar(layout, view, view.round);
-    if (view.state === 'result') {
-      drawResultScreen(context, layout, view, view.round);
+    if (view.result) {
+      drawResultScreen(context, layout, view, view.round, view.result);
       return;
     }
     this.drawSong(layout, view, view.round);
@@ -103,8 +118,8 @@ export class Hud {
   private drawMetal(layout: ScreenLayout, view: GameView, metal: MetalView) {
     const { context } = this;
     drawMetalStatus(context, layout, view, metal);
-    if (view.state === 'result') {
-      drawMetalResult(context, layout, view, metal);
+    if (view.result) {
+      drawMetalResult(context, layout, view, metal, view.result);
       return;
     }
     this.highway.draw(layout, metal, view.seconds);
@@ -139,7 +154,8 @@ export class Hud {
     const y = layout.safeTop + TIMELINE_BOTTOM;
 
     if (step < INTRO_STEPS) {
-      drawIntro(context, layout, step);
+      // During a pause the menu button is in the same place.
+      if (view.state !== 'paused') drawIntro(context, layout, step);
     } else if (step < endStep(round.song)) {
       drawLyrics(context, layout, round, phraseIndex, stepInPhrase);
       if (stepInPhrase >= 13 && stepInPhrase < 17) {
