@@ -8,6 +8,6 @@ const out = await build({
 });
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const html = (await readFile('src/index.html', 'utf8')).replace('/*BUNDLE*/', () => js);
-await mkdir('dist', { recursive: true });
-await writeFile('dist/index.html', html);
-console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} kB`);
+await mkdir('docs', { recursive: true });
+await writeFile('docs/index.html', html);
+console.log(`docs/index.html ${(html.length / 1024).toFixed(0)} kB`);
