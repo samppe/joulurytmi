@@ -9,7 +9,7 @@ import { TEXTS } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
 
-const isBlinkVisible = (seconds: number) => seconds % 1 < 0.7;
+export const isBlinkVisible = (seconds: number) => seconds % 1 < 0.7;
 
 export function drawTitleScreen(context: Context, layout: ScreenLayout, view: GameView) {
   const { width, height, safeTop, safeBottom, isPortrait } = layout;
@@ -69,7 +69,8 @@ export function drawResultScreen(
 
   if (view.canContinue && isBlinkVisible(view.seconds)) {
     const promptY = height - safeBottom - (isPortrait ? 60 : 26);
-    drawCenteredText(context, won ? TEXTS.nextRound : TEXTS.tryAgain, promptY, 2, COLORS.yellow);
+    const nextText = view.isLastSong ? TEXTS.afterLastSong : TEXTS.nextRound;
+    drawCenteredText(context, won ? nextText : TEXTS.tryAgain, promptY, 2, COLORS.yellow);
   }
 }
 

@@ -11,6 +11,17 @@ export const sharedUniforms = {
   uFogColor: { value: new THREE.Color('#2c3c7c') },
   /** Distances where the fog begins and where it covers everything. */
   uFogRange: { value: new THREE.Vector2(16, 42) },
+  /** 1 hides everything except the snow and glowing things. */
+  uDarkness: { value: 0 },
+  uSkyColor: { value: new THREE.Color('#090a26') },
+  /** The northern lights near the ground and high above it. */
+  uAuroraLow: { value: new THREE.Color('#14bf73') },
+  uAuroraHigh: { value: new THREE.Color('#7326b3') },
+  uMoonRadius: { value: 13 },
+  /** 0 is a crescent, 1 a full moon. */
+  uMoonFullness: { value: 0 },
+  /** 0 is calm, 1 a snowstorm. */
+  uWind: { value: 0 },
 };
 
 /** Reduces colors to 15 bits and hides the steps with a 4x4 Bayer dither pattern. */

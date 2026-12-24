@@ -9,6 +9,7 @@ import {
   phraseAt,
   secondsPerStep,
 } from '../song/structure.ts';
+import type { Sound } from '../story/looks.ts';
 import type { AudioEngine } from './AudioEngine.ts';
 import type { Instruments } from './Instruments.ts';
 import { SANTA_VOICE, type Singer } from './Singer.ts';
@@ -36,6 +37,9 @@ const BASS_LINE = new Map([
 ]);
 const BASS_OCTAVE = 36;
 const PAD_OCTAVE = 60;
+const GUITAR_OCTAVE = 48;
+/** Steps of the response's last beat, when the hints ask for a double kick. */
+const DOUBLE_KICK_STEPS = [28, 29, 30, 31];
 
 /** The melody rests during the third group of four phrases, for variety. */
 const PHRASES_PER_SECTION = 4;
@@ -43,12 +47,16 @@ const SECTION_WITHOUT_MELODY = 2;
 
 const LONGEST_SYLLABLE_SECONDS = 0.42;
 
+/** Tells what the band sounds like. The index is negative during the intro. */
+export type SoundOfPhrase = (phraseIndex: number) => Sound;
+
 export class Sequencer {
   private readonly engine: AudioEngine;
   private readonly clock: SongClock;
   private readonly instruments: Instruments;
   private readonly singer: Singer;
   private song: Song | null = null;
+  private soundOfPhrase: SoundOfPhrase | null = null;
   private stepSeconds = 0;
   private nextStep = 0;
 
@@ -60,7 +68,8 @@ export class Sequencer {
   }
 
   /** @param songTime where to begin, in seconds from the start of the song */
-  start(song: Song, tempo: number, songTime: number) {
+  start(song: Song, tempo: number, soundOfPhrase: SoundOfPhrase, songTime: number) {
+    this.soundOfPhrase = soundOfPhrase;
     this.song = song;
     this.stepSeconds = secondsPerStep(tempo);
     this.nextStep = Math.ceil(songTime / this.stepSeconds);
@@ -81,11 +90,15 @@ export class Sequencer {
   }
 
   private playStep(song: Song, step: number, time: number) {
+    const lastPhrase = song.phrases.length - 1;
+    const isIntro = step < INTRO_STEPS;
+    const phraseIndex = phraseAt(song, step)?.phraseIndex ?? (isIntro ? -1 : lastPhrase);
+    const sound = this.soundOfPhrase!(phraseIndex);
     if (step === endStep(song)) {
-      this.playFinalChord(song, time);
+      this.playFinalChord(song, time, sound);
       return;
     }
-    if (step >= BAND_ENTERS_AT) this.playDrumsAndBass(song, step, time);
+    if (step >= BAND_ENTERS_AT) this.playDrumsAndBass(song, step, time, sound);
     this.playBells(step, time);
     this.playPad(song, step, time);
     this.playMelody(song, step, time);
@@ -93,17 +106,32 @@ export class Sequencer {
     this.singCall(song, step, time);
   }
 
-  private playDrumsAndBass(song: Song, step: number, time: number) {
+  private playDrumsAndBass(song: Song, step: number, time: number, sound: Sound) {
     const stepInBar = step % STEPS_PER_BAR;
-    if (KICK_STEPS.includes(stepInBar)) this.instruments.kick(time);
+    if (KICK_STEPS.includes(stepInBar)) this.instruments.kick(time, sound.drumWeight);
     if (SNARE_STEPS.includes(stepInBar)) this.instruments.snare(time);
 
     const isLastStepOfFourBars = step % (4 * STEPS_PER_BAR) === 4 * STEPS_PER_BAR - 1;
     if (isLastStepOfFourBars) this.instruments.snare(time, 0.4);
 
+    const stepInPhrase = phraseAt(song, step)?.stepInPhrase ?? 0;
+    if (sound.doubleKick && DOUBLE_KICK_STEPS.includes(stepInPhrase)) {
+      this.instruments.kick(time, sound.drumWeight, 0.6);
+    }
+
     const interval = BASS_LINE.get(stepInBar);
     if (interval !== undefined) {
-      const pitch = BASS_OCTAVE + chordAt(song, step).root + interval;
+      const { root } = chordAt(song, step);
+      const pitch = BASS_OCTAVE + root + interval;
+      if (sound.bassDistortion > 0) {
+        const volume = 0.07 * sound.bassDistortion;
+        this.instruments.guitar(time, [pitch], this.stepSeconds * 1.7, volume);
+      }
+      if (sound.rhythmGuitar > 0) {
+        const powerChord = [GUITAR_OCTAVE + root, GUITAR_OCTAVE + root + 7];
+        const volume = 0.09 * sound.rhythmGuitar;
+        this.instruments.guitar(time, powerChord, this.stepSeconds * 1.5, volume);
+      }
       this.instruments.bass(time, pitch, this.stepSeconds * 1.7);
     }
   }
@@ -156,13 +184,17 @@ export class Sequencer {
     this.singer.sing(time, syllables[index], santaPitch(song, step, index), duration, SANTA_VOICE);
   }
 
-  private playFinalChord(song: Song, time: number) {
+  private playFinalChord(song: Song, time: number, sound: Sound) {
     const chord = finalChord(song);
     const pitches = triad(chord).map((interval) => PAD_OCTAVE + interval);
     for (const midi of [pitches[0] - 12, ...pitches, pitches[0] + 12]) {
       this.instruments.synth(time, midi, 2.2, 0.16, 'triangle');
     }
-    this.instruments.kick(time);
+    if (sound.finalChordGuitar > 0) {
+      const low = pitches[0] - 24;
+      this.instruments.guitar(time, [low, low + 7], 2.2, 0.14 * sound.finalChordGuitar);
+    }
+    this.instruments.kick(time, sound.drumWeight);
     this.instruments.sleighBells(time, 0.3);
     this.instruments.bell(time, pitches[0] + 24, 0.2);
   }

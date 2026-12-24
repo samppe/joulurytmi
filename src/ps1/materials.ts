@@ -8,6 +8,8 @@ export interface MaterialOptions {
   repeat?: [number, number];
   /** Darkens the surface away from the middle of the stage. */
   spotlight?: boolean;
+  /** Stays visible in the dark. */
+  glows?: boolean;
 }
 
 export type Ps1Material = ReturnType<typeof createMaterial>;
@@ -36,6 +38,7 @@ const VERTEX_SHADER = `${SNAP_GLSL}
 const FRAGMENT_SHADER = `${DITHER_GLSL}
   uniform sampler2D uTexture;
   uniform vec3 uColor, uFogColor;
+  uniform float uDarkness, uGlow;
   varying vec3 vAffineUv;
   varying float vLight, vFog;
 
@@ -44,17 +47,19 @@ const FRAGMENT_SHADER = `${DITHER_GLSL}
     // Transparency is a pattern of holes instead of blending.
     if (texel.a <= bayer4(gl_FragCoord.xy) + .03) discard;
     vec3 color = mix(texel.rgb * uColor * vLight, uFogColor, vFog);
+    color *= 1. - uDarkness * (1. - uGlow) * .94;
     gl_FragColor = vec4(reduceColors(color), 1.);
   }`;
 
 export function createMaterial(texture: THREE.Texture, options: MaterialOptions = {}) {
-  const { color = '#fff', repeat = [1, 1], spotlight = false } = options;
+  const { color = '#fff', repeat = [1, 1], spotlight = false, glows = false } = options;
   const uniforms = {
     ...sharedUniforms,
     uTexture: { value: texture },
     uColor: { value: new THREE.Color(color) },
     uRepeat: { value: new THREE.Vector2(...repeat) },
     uSpotlight: { value: spotlight ? 1 : 0 },
+    uGlow: { value: glows ? 1 : 0 },
   };
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -93,6 +98,6 @@ export function createPaper(
   return new THREE.Mesh(geometry, createMaterial(sprite.texture, options));
 }
 
-export function showSprite(paper: Paper, sprite: Sprite) {
+export function showSprite(paper: THREE.Mesh<THREE.BufferGeometry, Ps1Material>, sprite: Sprite) {
   paper.material.uniforms.uTexture.value = sprite.texture;
 }

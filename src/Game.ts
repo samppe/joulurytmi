@@ -3,9 +3,11 @@
  * the stage and the HUD.
  *
  *   title ──> loading ──> playing ──> result ──> loading ...
- *                         │     ▲
- *                         ▼     │
- *                         paused
+ *     ▲                                 │
+ *     │                                 ▼ after the last song
+ *     └────────── finale <────── transformation
+ *
+ * Everything that has music can be paused.
  */
 import { GameAudio } from './audio/GameAudio.ts';
 import type { GameState, GameView } from './GameView.ts';
@@ -14,7 +16,6 @@ import type { Hud } from './hud/Hud.ts';
 import { isOnPauseButton } from './hud/PauseButton.ts';
 import { RhythmRound } from './rules/RhythmRound.ts';
 import type { GameEvent } from './rules/types.ts';
-import type { Song } from './song/Song.ts';
 import {
   INTRO_STEPS,
   STEPS_PER_BAR,
@@ -25,6 +26,8 @@ import {
 } from './song/structure.ts';
 import { songForRound, songs, tempoForRound } from './songs/index.ts';
 import type { Singer, Stage } from './stage/Stage.ts';
+import { CHRISTMAS, METAL, lookDuring, type Look } from './story/looks.ts';
+import { BEATS_PER_SECOND, FINALE_AT, METAL_AT, darknessAt } from './story/transformation.ts';
 import type { Point, Viewport } from './Viewport.ts';
 
 /** Everybody dances at this speed when no song is playing. */
@@ -39,25 +42,30 @@ export class Game {
   private readonly hud: Hud;
   private readonly viewport: Viewport;
   private readonly highScore: HighScore;
-  private readonly playlist: readonly Song[];
   /** Null before the first tap and during a pause. */
   private audio: GameAudio | null = null;
   private state: GameState = 'title';
-  private roundNumber = 1;
+  private roundNumber: number;
+  /** The player lost this song and is trying it again. */
+  private isRetry = false;
+  private scoreBeforeRound = 0;
   private round: RhythmRound | null = null;
   private tempo = 0;
   /** Seconds from the start of the song. Stays still during a pause. */
   private songTime = 0;
   private step = 0;
+  /** Null until the transformation begins. Stays still during a pause. */
+  private transformationTime: number | null = null;
   private resultShownAt = 0;
   private lastFrameAt = performance.now();
 
-  constructor(stage: Stage, hud: Hud, viewport: Viewport, highScore: HighScore, playlist = songs) {
+  /** @param firstRound for trying things out: 6 goes straight to the transformation */
+  constructor(stage: Stage, hud: Hud, viewport: Viewport, highScore: HighScore, firstRound = 1) {
     this.stage = stage;
     this.hud = hud;
     this.viewport = viewport;
     this.highScore = highScore;
-    this.playlist = playlist;
+    this.roundNumber = firstRound;
   }
 
   get view(): GameView {
@@ -68,6 +76,8 @@ export class Game {
       roundNumber: this.roundNumber,
       round: this.round,
       step: this.step,
+      transformationTime: this.transformationTime,
+      isLastSong: this.roundNumber === songs.length,
       highScore: this.highScore.value,
       canContinue: seconds - this.resultShownAt > RESULT_LOCK_SECONDS,
     };
@@ -88,8 +98,9 @@ export class Game {
     } else if (this.state === 'playing' && this.isPauseButtonAt(position)) {
       this.pause();
     } else if (this.state === 'result' && this.view.canContinue) {
-      this.roundNumber = this.round!.won ? this.roundNumber + 1 : 1;
-      void this.startRound();
+      this.leaveResult();
+    } else if (this.state === 'finale') {
+      this.returnToTitle();
     }
   }
 
@@ -99,7 +110,7 @@ export class Game {
   }
 
   pause() {
-    if (this.state !== 'playing') return;
+    if (!['playing', 'transformation', 'finale'].includes(this.state)) return;
     this.state = 'paused';
     this.audio!.close();
     this.audio = null;
@@ -113,7 +124,12 @@ export class Game {
     this.lastFrameAt = now;
 
     if (this.state === 'playing') this.advanceSong(now);
-    if (this.state !== 'paused') {
+    if (this.state === 'transformation' || this.state === 'finale') this.advanceTransformation(now);
+    if (this.state !== 'paused' && this.transformationTime !== null) {
+      const beat = Math.max(0, this.transformationTime - METAL_AT) * BEATS_PER_SECOND;
+      const darkness = darknessAt(this.transformationTime);
+      this.stage.render({ seconds, deltaSeconds, beat, singer: null, darkness });
+    } else if (this.state !== 'paused') {
       const isPlaying = this.state === 'playing';
       const beat = isPlaying ? this.step / STEPS_PER_BEAT : seconds * IDLE_BEATS_PER_SECOND;
       const singer = isPlaying ? this.currentSinger() : null;
@@ -132,18 +148,45 @@ export class Game {
     return isOnPauseButton(this.viewport.toPixels(position), this.viewport.layout);
   }
 
+  private leaveResult() {
+    const { won, score } = this.round!;
+    this.isRetry = !won;
+    if (won) {
+      this.scoreBeforeRound = score;
+      this.roundNumber++;
+    }
+    void this.startRound();
+  }
+
+  private returnToTitle() {
+    this.audio!.close();
+    this.audio = null;
+    this.state = 'title';
+    this.roundNumber = 1;
+    this.isRetry = false;
+    this.scoreBeforeRound = 0;
+    this.round = null;
+    this.transformationTime = null;
+    this.stage.wear(CHRISTMAS);
+    this.stage.startRound();
+  }
+
   private async startRound() {
     this.state = 'loading';
     if (!(await this.openAudio())) return;
+    if (this.roundNumber > songs.length) {
+      this.startTransformation();
+      return;
+    }
 
-    const song = songForRound(this.roundNumber, this.playlist);
+    const song = songForRound(this.roundNumber);
     const tempo = tempoForRound(song, this.roundNumber);
-    const startingScore = this.roundNumber === 1 ? 0 : this.round!.score;
-    this.round = new RhythmRound(song, tempo, startingScore);
+    this.round = new RhythmRound(song, tempo, this.scoreBeforeRound);
     this.tempo = tempo;
     this.songTime = 0;
     this.step = 0;
-    this.audio!.startSong(song, tempo);
+    this.startSongMusic();
+    this.stage.wear(this.lookOfPhrase(-1));
     this.stage.startRound();
     this.hud.clearFeedback();
     this.state = 'playing';
@@ -152,9 +195,46 @@ export class Game {
 
   private async resume() {
     if (!(await this.openAudio())) return;
-    this.audio!.startSong(this.round!.song, this.tempo, this.songTime);
-    this.state = 'playing';
+    if (this.transformationTime !== null) {
+      this.audio!.startTransformation(this.transformationTime);
+      this.state = 'transformation';
+    } else {
+      this.startSongMusic();
+      this.state = 'playing';
+    }
     if (document.hidden) this.pause();
+  }
+
+  private startSongMusic() {
+    const soundOfPhrase = (phraseIndex: number) => this.lookOfPhrase(phraseIndex).sound;
+    this.audio!.startSong(this.round!.song, this.tempo, soundOfPhrase, this.songTime);
+  }
+
+  /** @param phraseIndex negative during the intro */
+  private lookOfPhrase(phraseIndex: number): Look {
+    return lookDuring(this.roundNumber, phraseIndex, this.isRetry);
+  }
+
+  private startTransformation() {
+    this.transformationTime = 0;
+    this.audio!.startTransformation(0);
+    this.stage.startTransformation();
+    this.state = 'transformation';
+    if (document.hidden) this.pause();
+  }
+
+  private advanceTransformation(now: number) {
+    if (this.audio!.isStuck()) {
+      this.pause();
+      return;
+    }
+    this.scheduleSound();
+    const previousTime = this.transformationTime!;
+    // The clock starts slightly below zero and may be corrected backwards.
+    const time = Math.max(previousTime, this.audio!.songTimeAt(now));
+    this.transformationTime = time;
+    if (previousTime < METAL_AT && time >= METAL_AT) this.stage.finishTransformation(METAL);
+    if (time >= FINALE_AT) this.state = 'finale';
   }
 
   /**
@@ -177,6 +257,8 @@ export class Game {
     this.scheduleSound();
     this.songTime = this.audio!.songTimeAt(now);
     this.step = this.songTime / secondsPerStep(this.tempo);
+    const phraseIndex = phraseAt(this.round!.song, this.step)?.phraseIndex;
+    if (phraseIndex !== undefined) this.stage.wearSoon(this.lookOfPhrase(phraseIndex));
     this.handleEvents(this.round!.update(this.songTime));
   }
 
@@ -216,7 +298,7 @@ export class Game {
   private finishRound(won: boolean, seconds: number) {
     this.state = 'result';
     this.resultShownAt = seconds;
-    this.stage.finishRound(won);
+    this.stage.finishRound(won, seconds);
     this.audio!.playResult(this.round!.song, won);
     this.highScore.record(this.round!.score);
     this.highScore.save();

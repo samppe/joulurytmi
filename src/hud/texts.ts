@@ -14,6 +14,8 @@ export const TEXTS = {
   loss: 'KUUSI JÄI PIMEÄKSI',
   newRecord: 'UUSI ENNÄTYS!',
   nextRound: 'NOPEAMPI KIERROS',
+  afterLastSong: 'JATKA',
+  toBeContinued: 'JATKUU...',
   tryAgain: 'YRITÄ UUDESTAAN',
   strayTap: 'OHI!',
 

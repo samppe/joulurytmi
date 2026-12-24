@@ -4,12 +4,14 @@ import { sharedUniforms } from '../ps1/shaders.ts';
 import { createSky } from '../ps1/sky.ts';
 import { createSnowfall } from '../ps1/snowfall.ts';
 import type { Sprites } from '../sprites.ts';
+import { CHRISTMAS, type Look } from '../story/looks.ts';
 import { CameraRig } from './CameraRig.ts';
 import { ELF_RIG, SANTA_RIG } from './characters.ts';
 import { ChristmasTree } from './ChristmasTree.ts';
 import { Confetti } from './Confetti.ts';
-import { Puppet, type Mood } from './Puppet.ts';
+import { Puppet, type Costume, type Mood } from './Puppet.ts';
 import { Scenery } from './Scenery.ts';
+import { setWeather } from './weather.ts';
 
 export type Singer = 'santa' | 'elf';
 
@@ -19,8 +21,12 @@ export interface StageFrame {
   /** Position in the music, in beats. Everybody dances to this. */
   beat: number;
   singer: Singer | null;
+  /** 0 is normal light, 1 is complete darkness. */
+  darkness?: number;
 }
 
+/** The eyes light up when it is this dark. */
+const GLOWING_EYES_DARKNESS = 0.6;
 const PHRASE_REACTION_SECONDS = 0.7;
 
 export class Stage {
@@ -31,11 +37,14 @@ export class Stage {
   private readonly tree: ChristmasTree;
   private readonly scenery: Scenery;
   private readonly confetti = new Confetti();
+  private readonly sprites: Sprites;
+  private look: Look = CHRISTMAS;
   private singer: Singer | null = null;
   private roundResult: 'won' | 'lost' | null = null;
   private phraseReaction: { mood: Mood; until: number } = { mood: 'neutral', until: 0 };
 
   constructor(canvas: HTMLCanvasElement, sprites: Sprites) {
+    this.sprites = sprites;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: false,
@@ -43,11 +52,12 @@ export class Stage {
     });
     this.renderer.setPixelRatio(1);
     this.puppets = {
-      santa: new Puppet(sprites.santa, SANTA_RIG, sprites.scenery.shadow),
-      elf: new Puppet(sprites.elf, ELF_RIG, sprites.scenery.shadow),
+      santa: new Puppet(this.santaCostume(), SANTA_RIG, sprites.props.shadow),
+      elf: new Puppet(this.elfCostume(), ELF_RIG, sprites.props.shadow),
     };
-    this.tree = new ChristmasTree(sprites.tree);
-    this.scenery = new Scenery(sprites.scenery);
+    this.tree = new ChristmasTree(sprites.tree, sprites.goldTree);
+    this.scenery = new Scenery(sprites);
+    this.wear(CHRISTMAS);
     this.scene.add(
       createSky(),
       createSnowfall(),
@@ -65,6 +75,53 @@ export class Stage {
     this.cameraRig.resize(width, height);
     // Resizing clears the picture, and nothing would redraw it during a pause.
     this.renderer.render(this.scene, this.cameraRig.camera);
+  }
+
+  /** Changes everything at once. */
+  wear(look: Look) {
+    this.look = look;
+    this.puppets.santa.wear(this.santaCostume());
+    this.puppets.elf.wear(this.elfCostume());
+    this.wearAroundCharacters(look);
+  }
+
+  /** The characters change their clothes when they turn around the next time. */
+  wearSoon(look: Look) {
+    if (look === this.look) return;
+    this.look = look;
+    this.puppets.santa.wearOnNextSpin(this.santaCostume());
+    this.puppets.elf.wearOnNextSpin(this.elfCostume());
+    this.wearAroundCharacters(look);
+  }
+
+  private wearAroundCharacters(look: Look) {
+    this.tree.wear(this.sprites[`${look.tree}Tree`], look.tree === 'metal');
+    this.scenery.wear(look);
+    this.cameraRig.showsBand = look.drums !== 'none';
+    setWeather(look.sky);
+  }
+
+  private santaCostume(): Costume {
+    const { santa, metalSanta, accessories } = this.sprites;
+    const isMetal = this.look.santa === 'metal';
+    const bass = isMetal ? accessories.metalBass : accessories.bass;
+    return {
+      sprites: isMetal ? metalSanta : santa,
+      instrument: this.look.santaInstrument === 'bass' ? bass : undefined,
+      sunglasses: this.look.sunglasses ? accessories.sunglasses : undefined,
+      bangsHead: isMetal,
+    };
+  }
+
+  private elfCostume(): Costume {
+    const { elf, metalElf, accessories } = this.sprites;
+    const isMetal = this.look.elf === 'metal';
+    const guitar = isMetal ? accessories.metalGuitar : accessories.guitar;
+    return {
+      sprites: isMetal ? metalElf : elf,
+      instrument: this.look.elfInstrument === 'guitar' ? guitar : undefined,
+      bangsHead: isMetal,
+    };
   }
 
   startRound() {
@@ -91,13 +148,31 @@ export class Stage {
     };
   }
 
-  finishRound(won: boolean) {
+  finishRound(won: boolean, seconds: number) {
+    if (this.look.starGlint) this.tree.glint(seconds);
     this.roundResult = won ? 'won' : 'lost';
     this.tree.isLit = won;
     if (won) this.confetti.burst(0, 4.5, 0, 36);
   }
 
-  render({ seconds, deltaSeconds, beat, singer }: StageFrame) {
+  /** The music stops and the lights of the tree go out. The ornaments stay. */
+  startTransformation() {
+    this.roundResult = null;
+    this.tree.isLit = false;
+  }
+
+  finishTransformation(look: Look) {
+    this.wear(look);
+    this.tree.isLit = true;
+    this.confetti.burst(0, 4.5, 0, 36);
+  }
+
+  render({ seconds, deltaSeconds, beat, singer, darkness = 0 }: StageFrame) {
+    sharedUniforms.uDarkness.value = darkness;
+    const areEyesGlowing = darkness > GLOWING_EYES_DARKNESS;
+    const { santa, elf } = this.puppets;
+    for (const part of [santa, elf, this.tree, this.scenery]) part.setEyesGlowing(areEyesGlowing);
+
     if (singer && singer !== this.singer) this.puppets[singer].spin(seconds);
     this.singer = singer;
 

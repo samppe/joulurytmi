@@ -4,7 +4,7 @@ import { glyphFor } from '../src/hud/glyphs.ts';
 import { chordAt, elfPitch, finalChord, santaPitch } from '../src/song/harmony.ts';
 import { defineSong, phrase, type SongNotation } from '../src/song/Song.ts';
 import { INTRO_STEPS } from '../src/song/structure.ts';
-import { playlistFrom, songForRound, songs, tempoForRound } from '../src/songs/index.ts';
+import { songForRound, songs, tempoForRound } from '../src/songs/index.ts';
 
 const BAR = 'C5 . . .  . . . .  . . . .  . . . .';
 const notation = (overrides: Partial<SongNotation> = {}): SongNotation => ({
@@ -87,19 +87,11 @@ test('errors name the song and the phrase', () => {
 test('rounds go through the playlist and speed up', () => {
   const first = defineSong(notation({ title: 'First' }));
   const second = defineSong(notation({ title: 'Second' }));
-  const titles = [1, 2, 3].map((round) => songForRound(round, [first, second]).title);
-  assert.deepEqual(titles, ['First', 'Second', 'First']);
+  const titles = [1, 2].map((round) => songForRound(round, [first, second]).title);
+  assert.deepEqual(titles, ['First', 'Second']);
   assert.equal(tempoForRound(first, 1), 100);
   assert.equal(tempoForRound(first, 3), 120);
   assert.equal(tempoForRound(first, 50), 146);
-});
-
-test('the playlist can begin from any song', () => {
-  const titles = playlistFrom(2).map((song) => song.title);
-  assert.equal(titles[0], songs[1].title);
-  assert.equal(titles.at(-1), songs[0].title);
-  assert.equal(titles.length, songs.length);
-  assert.deepEqual(playlistFrom(-5), songs);
 });
 
 test('the font can show the lyrics of every song', () => {

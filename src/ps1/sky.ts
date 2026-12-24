@@ -4,7 +4,8 @@ import { DITHER_GLSL, sharedUniforms } from './shaders.ts';
 const FRAGMENT_SHADER = `${DITHER_GLSL}
   uniform vec2 uResolution;
   uniform float uTime;
-  uniform vec3 uFogColor;
+  uniform vec3 uFogColor, uSkyColor, uAuroraLow, uAuroraHigh;
+  uniform float uDarkness, uMoonRadius, uMoonFullness;
   varying vec2 vPosition;
 
   float random(vec2 seed) {
@@ -17,7 +18,7 @@ const FRAGMENT_SHADER = `${DITHER_GLSL}
     float height = vPosition.y - .68 - wave;
     float curtain = smoothstep(-.015, .01, height) * smoothstep(.24, .0, height);
     float rays = .55 + .45 * sin(vPosition.x * 46. + sin(uTime * .6) * 3.);
-    vec3 color = mix(vec3(.08, .75, .45), vec3(.45, .15, .7), clamp(height * 6., 0., 1.));
+    vec3 color = mix(uAuroraLow, uAuroraHigh, clamp(height * 6., 0., 1.));
     return color * curtain * rays * .55;
   }
 
@@ -28,13 +29,15 @@ const FRAGMENT_SHADER = `${DITHER_GLSL}
 
   bool isMoon() {
     vec2 fromCenter = gl_FragCoord.xy - uResolution * vec2(.84, .75);
-    return length(fromCenter) < 13. && length(fromCenter - vec2(6., 4.)) > 11.;
+    bool isInShadow = length(fromCenter - vec2(.46, .31) * uMoonRadius) < uMoonRadius * .85;
+    return length(fromCenter) < uMoonRadius && (uMoonFullness > .5 || !isInShadow);
   }
 
   void main() {
-    vec3 color = mix(uFogColor, vec3(.035, .04, .15), smoothstep(.3, .85, vPosition.y));
+    vec3 color = mix(uFogColor, uSkyColor, smoothstep(.3, .85, vPosition.y));
     color += northernLights() + stars();
-    if (isMoon()) color = vec3(1., .95, .7);
+    if (isMoon()) color = mix(vec3(1., .95, .7), vec3(.8, .9, 1.), uMoonFullness);
+    color *= 1. - uDarkness * .9;
     gl_FragColor = vec4(reduceColors(color), 1.);
   }`;
 

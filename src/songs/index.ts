@@ -1,6 +1,5 @@
-/** The songs in playing order. Each round plays the next one, starting over after the last. */
+/** The songs in playing order. Winning a round leads to the next one. */
 import type { Song } from '../song/Song.ts';
-import { cycle } from '../song/structure.ts';
 import { TEMPO } from '../config.ts';
 import { joulupukki } from './joulupukki.ts';
 import { joulupuu } from './joulupuu.ts';
@@ -16,13 +15,8 @@ export const songs: readonly Song[] = [
   joulusauna,
 ];
 
-/** The same songs, but beginning from the given one: 1 is the first. */
-export const playlistFrom = (songNumber: number): readonly Song[] => {
-  const index = Math.max(0, songNumber - 1) % songs.length;
-  return [...songs.slice(index), ...songs.slice(0, index)];
-};
-
-export const songForRound = (round: number, playlist = songs): Song => cycle(playlist, round - 1);
+/** @param round 1 plays the first song */
+export const songForRound = (round: number, playlist = songs): Song => playlist[round - 1];
 
 export const tempoForRound = (song: Song, round: number): number =>
   Math.min(song.tempo + (round - 1) * TEMPO.increasePerRound, TEMPO.max);

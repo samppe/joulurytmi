@@ -32,6 +32,46 @@ import giftPurple from '../assets/scenery/gift-purple.png';
 import rug from '../assets/scenery/rug.png';
 import snow from '../assets/scenery/snow.png';
 import shadow from '../assets/scenery/shadow.png';
+import santaSunglasses from '../assets/santa/sunglasses.png';
+import santaBass from '../assets/santa/bass.png';
+import elfGuitar from '../assets/elf/guitar.png';
+import chainsSmile from '../assets/tree/chains-smile.png';
+import chainsSing from '../assets/tree/chains-sing.png';
+import chainsBlink from '../assets/tree/chains-blink.png';
+import paintSmile from '../assets/tree/paint-smile.png';
+import paintSing from '../assets/tree/paint-sing.png';
+import paintBlink from '../assets/tree/paint-blink.png';
+import snowmanSticksClosed from '../assets/scenery/snowman-sticks-closed.png';
+import snowmanSticksOpen from '../assets/scenery/snowman-sticks-open.png';
+import snowmanSpikesClosed from '../assets/scenery/snowman-spikes-closed.png';
+import snowmanSpikesOpen from '../assets/scenery/snowman-spikes-open.png';
+import drums from '../assets/scenery/drums.png';
+import drumsCymbals from '../assets/scenery/drums-cymbals.png';
+import amplifier from '../assets/scenery/amplifier.png';
+import metalSantaLeg from '../assets/metal/santa-leg.png';
+import metalSantaArm from '../assets/metal/santa-arm.png';
+import metalSantaBody from '../assets/metal/santa-body.png';
+import metalSantaHeadClosed from '../assets/metal/santa-head-closed.png';
+import metalSantaHeadOpen from '../assets/metal/santa-head-open.png';
+import metalSantaBass from '../assets/metal/santa-bass.png';
+import metalElfLeg from '../assets/metal/elf-leg.png';
+import metalElfArm from '../assets/metal/elf-arm.png';
+import metalElfBody from '../assets/metal/elf-body.png';
+import metalElfHeadClosed from '../assets/metal/elf-head-closed.png';
+import metalElfHeadOpen from '../assets/metal/elf-head-open.png';
+import metalElfGuitar from '../assets/metal/elf-guitar.png';
+import metalTreeSmile from '../assets/metal/tree-smile.png';
+import metalTreeSing from '../assets/metal/tree-sing.png';
+import metalTreeBlink from '../assets/metal/tree-blink.png';
+import metalSnowmanClosed from '../assets/metal/snowman-closed.png';
+import metalSnowmanOpen from '../assets/metal/snowman-open.png';
+import metalDrums from '../assets/metal/drums.png';
+import metalAmplifiers from '../assets/metal/amplifiers.png';
+import metalSmallTree from '../assets/metal/small-tree.png';
+import metalCabin from '../assets/metal/cabin.png';
+import metalRug from '../assets/metal/rug.png';
+import metalSnow from '../assets/metal/snow.png';
+import metalLogo from '../assets/metal/logo.png';
 import { createTexture } from './ps1/materials.ts';
 
 export interface Sprite {
@@ -44,48 +84,126 @@ export interface Sprite {
 
 type SpriteSource = [dataUrl: string, pivotX: number, pivotY: number];
 
+type Sources = Record<string, SpriteSource>;
+
 const LEG_HIP = [17, 6] as const;
 const ARM_SHOULDER = [18, 10] as const;
+const SANTA_BODY = [52, 84] as const;
+const SANTA_NECK = [52, 100] as const;
+const ELF_BODY = [38, 56] as const;
+const ELF_NECK = [50, 114] as const;
+const TREE_FOOT = [88, 238] as const;
+const SMALL_TREE_FOOT = [40, 106] as const;
+const CABIN_FOOT = [84, 126] as const;
+const SNOWMAN_FOOT = [42, 122] as const;
+const GIFT_FOOT = [24, 45] as const;
+const DRUMS_FOOT = [62, 87] as const;
 
-const SANTA = {
-  leg: [santaLeg, ...LEG_HIP],
-  arm: [santaArm, ...ARM_SHOULDER],
-  micArm: [santaArmMic, ...ARM_SHOULDER],
-  body: [santaBody, 52, 84],
-  headClosed: [santaHeadClosed, 52, 100],
-  headOpen: [santaHeadOpen, 52, 100],
-} satisfies Record<string, SpriteSource>;
-
-const ELF = {
-  leg: [elfLeg, ...LEG_HIP],
-  arm: [elfArm, ...ARM_SHOULDER],
-  micArm: [elfArmMic, ...ARM_SHOULDER],
-  body: [elfBody, 38, 56],
-  headClosed: [elfHeadClosed, 50, 114],
-  headOpen: [elfHeadOpen, 50, 114],
-} satisfies Record<string, SpriteSource>;
-
-/** The ornament and the star are pale because the game tints them. */
-const TREE = {
-  smile: [treeSmile, 88, 238],
-  sing: [treeSing, 88, 238],
-  blink: [treeBlink, 88, 238],
-  ornament: [ornament, 11, 13],
-  star: [star, 26, 27],
-} satisfies Record<string, SpriteSource>;
-
-const SCENERY = {
-  smallTree: [smallTree, 40, 106],
-  cabin: [cabin, 84, 126],
-  snowmanClosed: [snowmanClosed, 42, 122],
-  snowmanOpen: [snowmanOpen, 42, 122],
-  giftYellow: [giftYellow, 24, 45],
-  giftRed: [giftRed, 24, 45],
-  giftPurple: [giftPurple, 24, 45],
-  rug: [rug, 0, 0],
-  snow: [snow, 0, 0],
-  shadow: [shadow, 0, 0],
-} satisfies Record<string, SpriteSource>;
+const SOURCES = {
+  santa: {
+    leg: [santaLeg, ...LEG_HIP],
+    arm: [santaArm, ...ARM_SHOULDER],
+    micArm: [santaArmMic, ...ARM_SHOULDER],
+    body: [santaBody, ...SANTA_BODY],
+    headClosed: [santaHeadClosed, ...SANTA_NECK],
+    headOpen: [santaHeadOpen, ...SANTA_NECK],
+  },
+  metalSanta: {
+    leg: [metalSantaLeg, ...LEG_HIP],
+    arm: [metalSantaArm, ...ARM_SHOULDER],
+    micArm: [metalSantaArm, ...ARM_SHOULDER],
+    body: [metalSantaBody, ...SANTA_BODY],
+    headClosed: [metalSantaHeadClosed, ...SANTA_NECK],
+    headOpen: [metalSantaHeadOpen, ...SANTA_NECK],
+  },
+  elf: {
+    leg: [elfLeg, ...LEG_HIP],
+    arm: [elfArm, ...ARM_SHOULDER],
+    micArm: [elfArmMic, ...ARM_SHOULDER],
+    body: [elfBody, ...ELF_BODY],
+    headClosed: [elfHeadClosed, ...ELF_NECK],
+    headOpen: [elfHeadOpen, ...ELF_NECK],
+  },
+  metalElf: {
+    leg: [metalElfLeg, ...LEG_HIP],
+    arm: [metalElfArm, ...ARM_SHOULDER],
+    micArm: [metalElfArm, ...ARM_SHOULDER],
+    body: [metalElfBody, ...ELF_BODY],
+    headClosed: [metalElfHeadClosed, ...ELF_NECK],
+    headOpen: [metalElfHeadOpen, ...ELF_NECK],
+  },
+  /** Things that the characters wear or hold. The pivot is the middle of the body or the lenses. */
+  accessories: {
+    sunglasses: [santaSunglasses, 31, 13],
+    bass: [santaBass, 108, 46],
+    metalBass: [metalSantaBass, 106, 52],
+    guitar: [elfGuitar, 38, 44],
+    metalGuitar: [metalElfGuitar, 40, 52],
+  },
+  /** The ornament and the star are pale because the game tints them. */
+  tree: {
+    ornament: [ornament, 11, 13],
+    star: [star, 26, 27],
+  },
+  goldTree: {
+    smile: [treeSmile, ...TREE_FOOT],
+    sing: [treeSing, ...TREE_FOOT],
+    blink: [treeBlink, ...TREE_FOOT],
+  },
+  chainsTree: {
+    smile: [chainsSmile, ...TREE_FOOT],
+    sing: [chainsSing, ...TREE_FOOT],
+    blink: [chainsBlink, ...TREE_FOOT],
+  },
+  paintTree: {
+    smile: [paintSmile, ...TREE_FOOT],
+    sing: [paintSing, ...TREE_FOOT],
+    blink: [paintBlink, ...TREE_FOOT],
+  },
+  metalTree: {
+    smile: [metalTreeSmile, ...TREE_FOOT],
+    sing: [metalTreeSing, ...TREE_FOOT],
+    blink: [metalTreeBlink, ...TREE_FOOT],
+  },
+  snowman: {
+    christmasClosed: [snowmanClosed, ...SNOWMAN_FOOT],
+    christmasOpen: [snowmanOpen, ...SNOWMAN_FOOT],
+    sticksClosed: [snowmanSticksClosed, ...SNOWMAN_FOOT],
+    sticksOpen: [snowmanSticksOpen, ...SNOWMAN_FOOT],
+    spikesClosed: [snowmanSpikesClosed, ...SNOWMAN_FOOT],
+    spikesOpen: [snowmanSpikesOpen, ...SNOWMAN_FOOT],
+    metalClosed: [metalSnowmanClosed, ...SNOWMAN_FOOT],
+    metalOpen: [metalSnowmanOpen, ...SNOWMAN_FOOT],
+  },
+  drums: {
+    basic: [drums, ...DRUMS_FOOT],
+    cymbals: [drumsCymbals, ...DRUMS_FOOT],
+    full: [metalDrums, ...DRUMS_FOOT],
+  },
+  props: {
+    giftYellow: [giftYellow, ...GIFT_FOOT],
+    giftRed: [giftRed, ...GIFT_FOOT],
+    giftPurple: [giftPurple, ...GIFT_FOOT],
+    amplifier: [amplifier, ...GIFT_FOOT],
+    amplifierWall: [metalAmplifiers, 32, 104],
+    shadow: [shadow, 0, 0],
+  },
+  landscape: {
+    smallTree: [smallTree, ...SMALL_TREE_FOOT],
+    cabin: [cabin, ...CABIN_FOOT],
+    rug: [rug, 0, 0],
+    snow: [snow, 0, 0],
+  },
+  metalLandscape: {
+    smallTree: [metalSmallTree, ...SMALL_TREE_FOOT],
+    cabin: [metalCabin, ...CABIN_FOOT],
+    rug: [metalRug, 0, 0],
+    snow: [metalSnow, 0, 0],
+  },
+  finale: {
+    logo: [metalLogo, 0, 0],
+  },
+} satisfies Record<string, Sources>;
 
 /**
  * Where the ornaments hang, in pixels of the tree image, in the order they are earned.
@@ -112,23 +230,25 @@ export const ORNAMENT_PLACES: readonly (readonly [number, number])[] = [
 /** The top of the tree, where the star stands. */
 export const STAR_PLACE = [88, 8] as const;
 
-export type Sprites = Awaited<ReturnType<typeof loadSprites>>;
+type SpriteGroup<Group extends Sources> = { readonly [Name in keyof Group]: Sprite };
+export type Sprites = {
+  readonly [Group in keyof typeof SOURCES]: SpriteGroup<(typeof SOURCES)[Group]>;
+};
 export type CharacterSprites = Sprites['santa'];
+export type TreeSprites = Sprites['goldTree'];
 
-export async function loadSprites() {
-  const [santa, elf, tree, scenery] = await Promise.all([
-    loadGroup(SANTA),
-    loadGroup(ELF),
-    loadGroup(TREE),
-    loadGroup(SCENERY),
-  ]);
-  return { santa, elf, tree, scenery };
+export async function loadSprites(): Promise<Sprites> {
+  const groups = await Promise.all(
+    Object.entries<Sources>(SOURCES).map(async ([name, group]) => [name, await loadGroup(group)]),
+  );
+  return Object.fromEntries(groups);
 }
 
-async function loadGroup<Name extends string>(sources: Record<Name, SpriteSource>) {
-  const names = Object.keys(sources) as Name[];
-  const sprites = await Promise.all(names.map((name) => loadSprite(sources[name])));
-  return Object.fromEntries(names.map((name, i) => [name, sprites[i]])) as Record<Name, Sprite>;
+async function loadGroup(sources: Sources) {
+  const sprites = await Promise.all(
+    Object.entries(sources).map(async ([name, source]) => [name, await loadSprite(source)]),
+  );
+  return Object.fromEntries(sprites);
 }
 
 async function loadSprite([dataUrl, x, y]: SpriteSource): Promise<Sprite> {

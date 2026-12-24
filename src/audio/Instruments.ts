@@ -1,6 +1,8 @@
 /** The band. Every instrument is synthesized, there are no recordings. */
 import { midiToFrequency, type AudioEngine } from './AudioEngine.ts';
 
+const DISTORTION_CURVE = createDistortionCurve();
+
 export class Instruments {
   private readonly engine: AudioEngine;
 
@@ -8,8 +10,14 @@ export class Instruments {
     this.engine = engine;
   }
 
-  kick(time: number) {
-    const output = this.engine.envelope(time, { peak: 0.75, duration: 0.25 });
+  /** @param weight 0 is a light drum; larger values up to 1 add a deep boom */
+  kick(time: number, weight = 0, volume = 1) {
+    if (weight > 0) {
+      const boom = this.engine.envelope(time, { peak: 0.3 * weight * volume, duration: 0.32 });
+      const pitch = this.engine.oscillator(time, 'triangle', 95, 0.32, boom).frequency;
+      pitch.exponentialRampToValueAtTime(34, time + 0.2);
+    }
+    const output = this.engine.envelope(time, { peak: 0.75 * volume, duration: 0.25 });
     const { frequency } = this.engine.oscillator(time, 'sine', 150, 0.25, output);
     frequency.exponentialRampToValueAtTime(42, time + 0.12);
   }
@@ -29,6 +37,47 @@ export class Instruments {
       time,
       { type: 'highpass', frequency: 8000, q: 0.7 },
       { peak: 0.1, duration: 0.05, attack: 0.001 },
+    );
+  }
+
+  crash(time: number, volume: number) {
+    this.engine.noise(
+      time,
+      { type: 'highpass', frequency: 4200, q: 0.5 },
+      { peak: volume, duration: 1.5, attack: 0.002, reverb: true },
+    );
+  }
+
+  stickClick(time: number) {
+    const output = this.engine.envelope(time, { peak: 0.4, duration: 0.05, reverb: true });
+    this.engine.oscillator(time, 'square', 1900, 0.05, output);
+  }
+
+  /** One gust that rises slowly and fades away. */
+  wind(time: number, frequency: number, duration: number) {
+    this.engine.noise(
+      time,
+      { type: 'bandpass', frequency, q: 3 },
+      { peak: 0.5, duration, attack: duration * 0.45, reverb: true },
+    );
+  }
+
+  /** A heavily distorted electric guitar. Give one note, or two for a power chord. */
+  guitar(time: number, midis: number[], duration: number, volume: number) {
+    const { context } = this.engine;
+    const strings = this.engine.gain(0.5 / midis.length);
+    for (const midi of midis) {
+      const frequency = midiToFrequency(midi);
+      this.engine.oscillator(time, 'sawtooth', frequency, duration, strings);
+      this.engine.oscillator(time, 'sawtooth', frequency, duration, strings).detune.value = 9;
+    }
+    const amplifier = context.createWaveShaper();
+    amplifier.curve = DISTORTION_CURVE;
+    const speaker = this.engine.filter({ type: 'lowpass', frequency: 3400, q: 0.8 });
+    strings.connect(amplifier);
+    amplifier.connect(speaker);
+    speaker.connect(
+      this.engine.envelope(time, { peak: volume, duration, attack: 0.004, reverb: true }),
     );
   }
 
@@ -81,4 +130,11 @@ export class Instruments {
     overtone.connect(output);
     this.engine.oscillator(time, 'sine', frequency * 3.01, duration, overtone);
   }
+}
+
+/** Flattens the peaks of the sound, like an amplifier turned up too loud. */
+function createDistortionCurve(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(1025);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 512 - 1) * 14);
+  return curve;
 }

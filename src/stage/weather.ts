@@ -1,0 +1,48 @@
+/** The colors of the sky and the strength of the wind in each part of the show. */
+import { sharedUniforms } from '../ps1/shaders.ts';
+import type { Look } from '../story/looks.ts';
+
+interface Weather {
+  fog: string;
+  sky: string;
+  auroraLow: string;
+  auroraHigh: string;
+  moonRadius: number;
+  isFullMoon: boolean;
+  wind: number;
+}
+
+const CHRISTMAS: Weather = {
+  fog: '#2c3c7c',
+  sky: '#090a26',
+  auroraLow: '#14bf73',
+  auroraHigh: '#7326b3',
+  moonRadius: 13,
+  isFullMoon: false,
+  wind: 0,
+};
+
+const WEATHERS: Record<Look['sky'], Weather> = {
+  christmas: CHRISTMAS,
+  cold: { ...CHRISTMAS, fog: '#263672', auroraLow: '#2878d8', auroraHigh: '#6a2cd0', wind: 0.12 },
+  metal: {
+    fog: '#1c2c54',
+    sky: '#04060f',
+    auroraLow: '#3c78b4',
+    auroraHigh: '#1c2c64',
+    moonRadius: 34,
+    isFullMoon: true,
+    wind: 1,
+  },
+};
+
+export function setWeather(name: Look['sky']) {
+  const weather = WEATHERS[name];
+  sharedUniforms.uFogColor.value.set(weather.fog);
+  sharedUniforms.uSkyColor.value.set(weather.sky);
+  sharedUniforms.uAuroraLow.value.set(weather.auroraLow);
+  sharedUniforms.uAuroraHigh.value.set(weather.auroraHigh);
+  sharedUniforms.uMoonRadius.value = weather.moonRadius;
+  sharedUniforms.uMoonFullness.value = weather.isFullMoon ? 1 : 0;
+  sharedUniforms.uWind.value = weather.wind;
+}

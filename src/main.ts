@@ -3,7 +3,6 @@ import { Game } from './Game.ts';
 import { HighScore } from './highScore.ts';
 import { Hud } from './hud/Hud.ts';
 import { listenForInput } from './Input.ts';
-import { playlistFrom } from './songs/index.ts';
 import { loadSprites } from './sprites.ts';
 import { Stage } from './stage/Stage.ts';
 import { Viewport } from './Viewport.ts';
@@ -21,10 +20,11 @@ async function main() {
   const viewport = new Viewport([stageCanvas, hudCanvas], safeAreaProbe);
   viewport.onResize(({ width, height }) => stage.resize(width, height));
 
-  // For trying out songs: index.html?song=3 begins from the third one.
+  // For trying out songs: index.html?song=3 begins from the third one, and the number
+  // after the last song begins from the transformation.
   const songNumber = Number(new URLSearchParams(location.search).get('song')) || 1;
-  const playlist = playlistFrom(Math.floor(songNumber));
-  const game = new Game(stage, hud, viewport, new HighScore(), playlist);
+  const firstRound = Math.max(1, Math.floor(songNumber));
+  const game = new Game(stage, hud, viewport, new HighScore(), firstRound);
   listenForInput({
     onTap: (timestamp, position) => game.tap(timestamp, position),
     onConfirm: (position) => game.confirm(position),

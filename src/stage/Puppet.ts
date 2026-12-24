@@ -1,24 +1,36 @@
-/** A character made of paper pieces that dances to the beat and sings into a microphone. */
+/** A character made of paper pieces that dances to the beat, sings and plays an instrument. */
 import * as THREE from 'three';
 import { createMaterial, createPaper, showSprite, type Paper } from '../ps1/materials.ts';
 import type { CharacterSprites, Sprite } from '../sprites.ts';
 import { HIP_HEIGHT, type CharacterRig } from './characters.ts';
 import { bounceAt, easeInOut, swayAt } from '../motion.ts';
+import { createEyes } from './eyes.ts';
 
 export type Mood = 'neutral' | 'happy' | 'sad';
+
+export interface Costume {
+  readonly sprites: CharacterSprites;
+  /** Replaces the microphone. */
+  readonly instrument?: Sprite;
+  readonly sunglasses?: Sprite;
+  readonly bangsHead?: boolean;
+}
 
 const PIXELS_PER_UNIT = 64;
 const SYLLABLE_MOTION_SECONDS = 0.24;
 const MOUTH_OPEN_SECONDS = 0.2;
 const SPIN_SECONDS = 0.45;
 const LONG_AGO = -9;
+/** Share of a spin after which the paper is seen from its edge, a good moment to change clothes. */
+const EDGE_ON = 0.33;
 
 /** Depth offsets keep the pieces in the right order without visible gaps. */
-const DEPTH = { freeArm: -0.03, legs: 0, body: 0.03, head: 0.06, micArm: 0.1 };
+const DEPTH = { freeArm: -0.03, legs: 0, body: 0.03, head: 0.06, instrument: 0.09, micArm: 0.12 };
 
 export class Puppet {
   readonly object = new THREE.Group();
-  private readonly sprites: CharacterSprites;
+  private costume: Costume;
+  private nextCostume: Costume | null = null;
   private readonly rig: CharacterRig;
   /** Everything except the shadow, which stays on the ground. */
   private readonly figure = new THREE.Group();
@@ -29,13 +41,17 @@ export class Puppet {
   private readonly head: Paper;
   private readonly freeArm: Paper;
   private readonly micArm: Paper;
+  private readonly body: Paper;
+  private readonly eyes: THREE.Group;
+  private readonly accessories: Paper[] = [];
   private lastSyllableAt = LONG_AGO;
   private lastSpinAt = LONG_AGO;
   /** Alternates on every syllable, so that the character jerks left and right. */
   private leansLeft = false;
 
-  constructor(sprites: CharacterSprites, rig: CharacterRig, shadow: Sprite) {
-    this.sprites = sprites;
+  constructor(costume: Costume, rig: CharacterRig, shadow: Sprite) {
+    const { sprites } = costume;
+    this.costume = costume;
     this.rig = rig;
     const { hipX, body, neck, shoulder } = rig.joints;
     const [shoulderX, shoulderY] = shoulder;
@@ -44,12 +60,51 @@ export class Puppet {
     this.rightLeg = attach(this.figure, sprites.leg, hipX, HIP_HEIGHT, DEPTH.legs);
     this.figure.add(this.torso);
     this.freeArm = attach(this.torso, sprites.arm, shoulderX, shoulderY, DEPTH.freeArm);
-    attach(this.torso, sprites.body, 0, body, DEPTH.body);
+    this.body = attach(this.torso, sprites.body, 0, body, DEPTH.body);
     this.head = attach(this.torso, sprites.headClosed, 0, neck, DEPTH.head);
     this.micArm = attach(this.torso, sprites.micArm, -shoulderX, shoulderY, DEPTH.micArm);
 
+    this.eyes = createEyes({
+      distance: rig.eyeDistance,
+      height: rig.eyeHeight,
+      pixelsPerUnit: PIXELS_PER_UNIT,
+    });
+    this.head.add(this.eyes);
+
     this.object.add(this.figure, createShadow(shadow));
     this.object.position.set(...rig.position);
+  }
+
+  /** Changes clothes at once. */
+  wear(costume: Costume) {
+    this.costume = costume;
+    this.nextCostume = null;
+    const { sprites, instrument, sunglasses } = costume;
+    showSprite(this.leftLeg, sprites.leg);
+    showSprite(this.rightLeg, sprites.leg);
+    showSprite(this.body, sprites.body);
+    showSprite(this.freeArm, sprites.arm);
+    showSprite(this.micArm, instrument ? sprites.arm : sprites.micArm);
+    // The hand on the neck of an instrument has to be in front of the body.
+    this.freeArm.position.z = instrument ? DEPTH.micArm : DEPTH.freeArm;
+
+    for (const accessory of this.accessories.splice(0)) accessory.removeFromParent();
+    if (instrument) {
+      const [x, y] = this.rig.playing.place;
+      this.accessories.push(attach(this.torso, instrument, x, y, DEPTH.instrument));
+    }
+    if (sunglasses) {
+      this.accessories.push(attach(this.head, sunglasses, 0, this.rig.eyeHeight, 0.01));
+    }
+  }
+
+  /** Changes clothes the next time the character turns around, so that nobody notices. */
+  wearOnNextSpin(costume: Costume) {
+    this.nextCostume = costume;
+  }
+
+  setEyesGlowing(areGlowing: boolean) {
+    this.eyes.visible = areGlowing;
   }
 
   sing(seconds: number) {
@@ -63,6 +118,10 @@ export class Puppet {
   }
 
   update(seconds: number, beat: number, isSinging: boolean, mood: Mood) {
+    const spinProgress = (seconds - this.lastSpinAt) / SPIN_SECONDS;
+    if (this.nextCostume && spinProgress > EDGE_ON && spinProgress < 1) this.wear(this.nextCostume);
+    const { sprites, instrument, bangsHead } = this.costume;
+
     const sway = swayAt(beat);
     const bounce = bounceAt(beat);
     const sinceSyllable = seconds - this.lastSyllableAt;
@@ -70,29 +129,41 @@ export class Puppet {
     const accent = Math.max(0, 1 - sinceSyllable / SYLLABLE_MOTION_SECONDS);
 
     const isMouthOpen = sinceSyllable < MOUTH_OPEN_SECONDS;
-    showSprite(this.head, isMouthOpen ? this.sprites.headOpen : this.sprites.headClosed);
+    showSprite(this.head, isMouthOpen ? sprites.headOpen : sprites.headClosed);
 
     const stretch = 1 - 0.05 * (1 - bounce) + accent * 0.1;
     this.figure.scale.set(this.rig.scale * (2 - stretch), this.rig.scale * stretch, 1);
     this.figure.position.y = accent > 0 ? Math.sin(accent * Math.PI) * 0.28 : 0;
-    this.figure.rotation.y = easeInOut((seconds - this.lastSpinAt) / SPIN_SECONDS) * Math.PI * 2;
+    this.figure.rotation.y = easeInOut(spinProgress) * Math.PI * 2;
 
     this.torso.rotation.z = sway * 0.05 + accent * (this.leansLeft ? 0.1 : -0.1);
     this.torso.position.y = bounce * 0.03;
     const headShake = mood === 'sad' ? Math.sin(seconds * 22) * 0.1 : 0;
-    this.head.rotation.z = headShake - sway * 0.09;
+    const headTilt = bangsHead ? 0.3 * (1 - 2 * bounce) : -sway * 0.09;
+    this.head.rotation.z = headShake + headTilt;
 
     this.leftLeg.rotation.z = -Math.max(0, sway) * 0.35 - accent * 0.3;
     this.rightLeg.rotation.z = Math.max(0, -sway) * 0.35 + accent * 0.3;
+    if (instrument) {
+      this.playInstrument(beat, accent);
+      return;
+    }
     this.micArm.rotation.z = isSinging
       ? this.rig.singingArmAngle + Math.sin(beat * Math.PI * 2) * 0.05
       : 0.35 + sway * 0.25;
     this.freeArm.rotation.z =
       mood === 'happy' ? 2.6 + Math.sin(seconds * 16) * 0.3 : 0.45 + bounce * 0.35 + accent * 1.5;
   }
+
+  private playInstrument(beat: number, accent: number) {
+    const { strummingArmAngle, neckArmAngle } = this.rig.playing;
+    const strum = Math.sin(beat * Math.PI * 4) * 0.12 + accent * 0.4;
+    this.micArm.rotation.z = strummingArmAngle + strum * Math.sign(strummingArmAngle);
+    this.freeArm.rotation.z = neckArmAngle + Math.sin(beat * Math.PI) * 0.06;
+  }
 }
 
-function attach(parent: THREE.Group, sprite: Sprite, x: number, y: number, z: number): Paper {
+function attach(parent: THREE.Object3D, sprite: Sprite, x: number, y: number, z: number): Paper {
   const piece = createPaper(sprite, PIXELS_PER_UNIT);
   piece.position.set(x / PIXELS_PER_UNIT, y / PIXELS_PER_UNIT, z);
   parent.add(piece);

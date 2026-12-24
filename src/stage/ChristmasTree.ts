@@ -1,7 +1,8 @@
 /** The dancing tree. Ornaments fly to it from the elf, and the star lights up after a win. */
 import * as THREE from 'three';
 import { createPaper, showSprite, type Paper } from '../ps1/materials.ts';
-import { ORNAMENT_PLACES, STAR_PLACE, type Sprites } from '../sprites.ts';
+import { ORNAMENT_PLACES, STAR_PLACE, type Sprites, type TreeSprites } from '../sprites.ts';
+import { createEyes } from './eyes.ts';
 import { bounceAt, easeInOut } from '../motion.ts';
 
 const PIXELS_PER_UNIT = 46;
@@ -12,7 +13,10 @@ const BLINK = { interval: 3.7, duration: 0.13 };
 
 const GOLD = '#ffd23c';
 const ORNAMENT_COLORS = ['#ff3c50', '#50a0ff', '#ff70c0', '#ff9030'];
-const STAR_COLORS = { off: '#6c7090', on: GOLD, bright: '#fff6b0' };
+const GOLD_STAR = { off: '#6c7090', on: GOLD, bright: '#fff6b0' };
+const ICE_STAR = { off: '#6c7090', on: '#78c8ff', bright: '#f0faff' };
+const GLINT_SECONDS = 0.4;
+const EYES = { distance: 26, height: 92, pixelsPerUnit: PIXELS_PER_UNIT };
 
 interface Ornament {
   readonly paper: Paper;
@@ -24,17 +28,21 @@ interface Ornament {
 export class ChristmasTree {
   readonly object = new THREE.Group();
   isLit = false;
-  private readonly sprites: Sprites['tree'];
+  private faces: TreeSprites;
+  private starColors = GOLD_STAR;
+  private glintUntil = 0;
+  private readonly eyes = createEyes(EYES);
   private readonly tree: Paper;
   private readonly star: Paper;
   private readonly ornaments: Ornament[];
 
-  constructor(sprites: Sprites['tree']) {
-    this.sprites = sprites;
+  constructor(sprites: Sprites['tree'], faces: TreeSprites) {
+    this.faces = faces;
     this.object.position.set(0, 0, -1.4);
 
-    this.tree = createPaper(sprites.smile, PIXELS_PER_UNIT);
-    this.object.add(this.tree);
+    this.tree = createPaper(faces.smile, PIXELS_PER_UNIT);
+    this.eyes.position.z = 0.1;
+    this.object.add(this.tree, this.eyes);
 
     this.ornaments = ORNAMENT_PLACES.map((place) => {
       const paper = createPaper(sprites.ornament, 50);
@@ -54,6 +62,20 @@ export class ChristmasTree {
       ornament.paper.visible = false;
       ornament.earnedAt = null;
     }
+  }
+
+  wear(faces: TreeSprites, hasIceStar: boolean) {
+    this.faces = faces;
+    this.starColors = hasIceStar ? ICE_STAR : GOLD_STAR;
+  }
+
+  /** The star flashes in icy blue once. */
+  glint(seconds: number) {
+    this.glintUntil = seconds + GLINT_SECONDS;
+  }
+
+  setEyesGlowing(areGlowing: boolean) {
+    this.eyes.visible = areGlowing;
   }
 
   addOrnament(index: number, golden: boolean, seconds: number) {
@@ -76,8 +98,8 @@ export class ChristmasTree {
   }
 
   private currentFace(seconds: number, isHappy: boolean) {
-    if (this.isLit || isHappy) return this.sprites.sing;
-    return seconds % BLINK.interval < BLINK.duration ? this.sprites.blink : this.sprites.smile;
+    if (this.isLit || isHappy) return this.faces.sing;
+    return seconds % BLINK.interval < BLINK.duration ? this.faces.blink : this.faces.smile;
   }
 
   private updateOrnament(ornament: Ornament, index: number, seconds: number, beat: number) {
@@ -96,7 +118,9 @@ export class ChristmasTree {
 
   private updateStar(seconds: number, beat: number) {
     const isBright = Math.floor(beat * 2) % 2 === 1;
-    const color = !this.isLit ? STAR_COLORS.off : isBright ? STAR_COLORS.bright : STAR_COLORS.on;
+    const { off, on, bright } = this.starColors;
+    const usualColor = !this.isLit ? off : isBright ? bright : on;
+    const color = seconds < this.glintUntil ? ICE_STAR.on : usualColor;
     this.star.material.uniforms.uColor.value.set(color);
     this.star.scale.setScalar(this.isLit ? 1.5 + bounceAt(beat) * 0.25 : 1);
     this.star.rotation.y = this.isLit ? seconds * 3 : 0;
@@ -104,7 +128,7 @@ export class ChristmasTree {
 
   /** Converts a pixel of the tree image to a position on the tree. */
   private toTreePosition([x, y]: readonly [number, number], z: number): THREE.Vector3 {
-    const { pivot } = this.sprites.smile;
+    const { pivot } = this.faces.smile;
     return new THREE.Vector3((x - pivot.x) / PIXELS_PER_UNIT, (pivot.y - y) / PIXELS_PER_UNIT, z);
   }
 }

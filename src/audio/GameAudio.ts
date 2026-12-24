@@ -9,8 +9,9 @@ import { elfPitch, finalChord } from '../song/harmony.ts';
 import type { Song } from '../song/Song.ts';
 import type { Note } from '../rules/types.ts';
 import { AudioEngine } from './AudioEngine.ts';
+import { FinaleMusic } from './FinaleMusic.ts';
 import { Instruments } from './Instruments.ts';
-import { Sequencer } from './Sequencer.ts';
+import { Sequencer, type SoundOfPhrase } from './Sequencer.ts';
 import { ELF_VOICE, Singer } from './Singer.ts';
 import { SongClock } from './SongClock.ts';
 
@@ -27,6 +28,7 @@ export class GameAudio {
     this.instruments,
     this.singer,
   );
+  private readonly finaleMusic = new FinaleMusic(this.engine, this.clock, this.instruments);
 
   /** @param onInterrupted called when the system stops the sound, for example for a phone call */
   constructor(onInterrupted: () => void) {
@@ -47,9 +49,15 @@ export class GameAudio {
   }
 
   /** @param songTime where to begin, in seconds from the start of the song */
-  startSong(song: Song, tempo: number, songTime = 0) {
+  startSong(song: Song, tempo: number, soundOfPhrase: SoundOfPhrase, songTime = 0) {
     this.clock.start(songTime);
-    this.sequencer.start(song, tempo, songTime);
+    this.sequencer.start(song, tempo, soundOfPhrase, songTime);
+  }
+
+  /** @param time where to begin, in seconds from the start of the transformation */
+  startTransformation(time: number) {
+    this.clock.start(time);
+    this.finaleMusic.start(time);
   }
 
   isStuck(): boolean {
@@ -58,6 +66,7 @@ export class GameAudio {
 
   scheduleUpcomingSteps() {
     this.sequencer.scheduleUpcomingSteps();
+    this.finaleMusic.scheduleUpcomingSounds();
   }
 
   songTimeAt(timestamp: number): number {

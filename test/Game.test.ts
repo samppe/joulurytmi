@@ -1,4 +1,4 @@
-/** Pausing and continuing, especially when the system interrupts the sound. */
+/** Moving between songs, and pausing, especially when the system interrupts the sound. */
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { Game } from '../src/Game.ts';
@@ -50,6 +50,7 @@ class FakeAudioContext {
   createOscillator = fakeNode;
   createBufferSource = fakeNode;
   createBiquadFilter = fakeNode;
+  createWaveShaper = fakeNode;
   createConvolver = fakeNode;
   createDynamicsCompressor = fakeNode;
   createBuffer = (_channels: number, length: number) => ({
@@ -80,16 +81,44 @@ beforeEach(() => {
   performance.now = () => milliseconds;
   FakeAudioContext.all = [];
   Object.assign(globalThis, { AudioContext: FakeAudioContext, document: { hidden: false } });
-  const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
-  game = new Game(ignoreEverything, ignoreEverything, viewport as never, ignoreEverything);
+  game = createGame();
 });
 
+function createGame(firstRound?: number) {
+  const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
+  return new Game(
+    ignoreEverything,
+    ignoreEverything,
+    viewport as never,
+    ignoreEverything,
+    firstRound,
+  );
+}
+
 function play(seconds: number) {
-  for (let frame = 0; frame < seconds * 60; frame++) {
-    milliseconds += 1000 / 60;
-    for (const context of FakeAudioContext.all) context.advance(1 / 60);
-    game.frame();
+  for (let frame = 0; frame < seconds * 60; frame++) playFrame();
+}
+
+function playFrame() {
+  milliseconds += 1000 / 60;
+  for (const context of FakeAudioContext.all) context.advance(1 / 60);
+  game.frame();
+}
+
+/** Taps every note at the right time until the song ends. */
+function playSongPerfectly() {
+  const tapped = new Set();
+  while (game.view.state === 'playing') {
+    playFrame();
+    const { round, step } = game.view;
+    for (const note of round!.notes) {
+      if (step < note.step || tapped.has(note)) continue;
+      tapped.add(note);
+      game.tap(milliseconds, MIDDLE);
+    }
   }
+  // The result screen ignores taps at first.
+  play(3);
 }
 
 async function confirm() {
@@ -183,4 +212,60 @@ test('the pause key pauses and continues, but does nothing on the title screen',
   game.togglePause();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(game.view.state, 'playing');
+});
+
+test('a lost song is played again with the score it started with', async () => {
+  await confirm();
+  playSongPerfectly();
+  assert.ok(game.view.round!.won);
+  const scoreAfterFirstSong = game.view.round!.score;
+  assert.ok(scoreAfterFirstSong > 0);
+
+  await confirm();
+  assert.equal(game.view.roundNumber, 2);
+  play(20);
+  game.tap(milliseconds, MIDDLE);
+  play(100);
+  assert.equal(game.view.state, 'result');
+  assert.ok(!game.view.round!.won);
+
+  await confirm();
+  assert.equal(game.view.roundNumber, 2);
+  assert.equal(game.view.round!.score, scoreAfterFirstSong);
+});
+
+test('winning the last song leads to the transformation and back to the title', async () => {
+  game = createGame(5);
+  await confirm();
+  assert.ok(game.view.isLastSong);
+  playSongPerfectly();
+  await confirm();
+  assert.equal(game.view.state, 'transformation');
+  await confirm();
+  assert.equal(game.view.state, 'transformation', 'a tap does not skip it');
+  play(9);
+  assert.equal(game.view.state, 'finale');
+  await confirm();
+  assert.equal(game.view.state, 'title');
+  play(1);
+  await confirm();
+  assert.equal(game.view.state, 'playing');
+  assert.equal(game.view.roundNumber, 1);
+  assert.equal(game.view.round!.score, 0);
+});
+
+test('the transformation can be paused', async () => {
+  game = createGame(6);
+  await confirm();
+  play(3);
+  game.pause();
+  const pausedAt = game.view.transformationTime!;
+  play(5);
+  assert.equal(game.view.state, 'paused');
+  assert.equal(game.view.transformationTime, pausedAt);
+  await confirm();
+  play(1);
+  assert.equal(game.view.state, 'transformation');
+  const advanced = game.view.transformationTime! - pausedAt;
+  assert.ok(advanced > 0.6 && advanced < 1.1, `${advanced}`);
 });

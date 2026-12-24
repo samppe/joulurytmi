@@ -34,9 +34,13 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 
 - **`rules/RhythmRound.ts`** contains the rules. It is told the time and the taps, and it answers
   with a list of events. It does not know about sound, graphics or the browser.
-- **`Game.ts`** moves between the title, the song and the result, and passes the events on.
+- **`Game.ts`** moves between the title, the songs, the results and the finale, and passes the events
+  on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
 - **`song/`** explains how songs are written and laid out in time. **`songs/`** holds the songs.
+- **`story/`** describes how the show turns from Christmas into black metal: `looks.ts` tells what
+  everybody looks and sounds like during each song, and `transformation.ts` has the timing of the
+  scene after the last song.
 - **`sprites.ts`** loads the images in `assets/`.
 
 Time in a song is measured in steps. A step is a sixteenth note, so a bar has 16 of them. Each
@@ -46,8 +50,8 @@ phrase takes two bars: Santa's call and the player's response.
 
 ### Add a song or change the lyrics
 
-Copy `src/songs/kulkuset.ts`, change it and add it to the list in `src/songs/index.ts`. Each round
-plays the next song in the list. To hear a certain song first, open the game with its number:
+Copy `src/songs/kulkuset.ts`, change it and add it to the list in `src/songs/index.ts`. Winning
+a song leads to the next one in the list. Add a look for the new song to `src/story/looks.ts` too. To hear a certain song first, open the game with its number:
 <http://localhost:8080/?song=3>.
 
 ```ts
@@ -74,6 +78,15 @@ are written `F-C`.
 
 A song has 1–16 phrases. `npm test` tells you which phrase has a mistake in it.
 
+### Change the metal hints
+
+Every song adds small hints of what is coming. They are listed in `src/story/looks.ts`, where each
+song has a look for its beginning and another from the fifth phrase on. Hints stay for the following
+songs. To move a hint to another song, move its line.
+
+To see the scene after the last song, open <http://localhost:8080/?song=6>. Its music is in
+`src/audio/FinaleMusic.ts`.
+
 ### Edit the graphics
 
 Edit the PNG files in `assets/` with any image editor and build again. Turn off smoothing
@@ -82,6 +95,8 @@ Edit the PNG files in `assets/` with any image editor and build again. Turn off 
 - Characters consist of separate pieces that the game moves at the joints. If you change the size of
   a piece or move its joint, update its pivot in `src/sprites.ts`. The pieces are joined together in
   `src/stage/characters.ts`.
+- `assets/metal/` has the black metal versions. They use the same pivots as the Christmas versions,
+  so keep the joints in the same places.
 - `ornament.png` and `star.png` are pale because the game colors them.
 - The sky, the snowfall, the confetti and the font are made in code.
 
