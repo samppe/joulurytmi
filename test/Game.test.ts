@@ -51,6 +51,7 @@ class FakeAudioContext {
   createBufferSource = fakeNode;
   createBiquadFilter = fakeNode;
   createWaveShaper = fakeNode;
+  createStereoPanner = fakeNode;
   createConvolver = fakeNode;
   createDynamicsCompressor = fakeNode;
   createBuffer = (_channels: number, length: number) => ({
@@ -234,11 +235,12 @@ test('a lost song is played again with the score it started with', async () => {
   assert.equal(game.view.round!.score, scoreAfterFirstSong);
 });
 
-test('winning the last song leads to the transformation and back to the title', async () => {
+test('winning the last sung song leads through the transformation to the two buttons', async () => {
   game = createGame(5);
   await confirm();
   assert.ok(game.view.isLastSong);
   playSongPerfectly();
+  const { score } = game.view.round!;
   await confirm();
   assert.equal(game.view.state, 'transformation');
   await confirm();
@@ -246,12 +248,68 @@ test('winning the last song leads to the transformation and back to the title', 
   play(9);
   assert.equal(game.view.state, 'finale');
   await confirm();
+  assert.equal(game.view.state, 'playing');
+  assert.equal(game.view.metal!.songNumber, 1);
+  assert.equal(game.view.metal!.round.score, score);
+});
+
+const LEFT_THUMB = { x: 40, y: 480 };
+const RIGHT_THUMB = { x: 200, y: 480 };
+
+/** Presses the buttons of a metal song at the right time until it ends. */
+function playMetalSongPerfectly() {
+  const pressed = new Set();
+  while (game.view.state === 'playing') {
+    playFrame();
+    const { round, time } = game.view.metal!;
+    for (const note of round.notes) {
+      if (note.time > time) break;
+      if (pressed.has(note)) continue;
+      pressed.add(note);
+      game.tap(milliseconds, note.lane === 'left' ? LEFT_THUMB : RIGHT_THUMB);
+    }
+  }
+  play(3);
+}
+
+test('the last two-button song leads back to the title', async () => {
+  game = createGame(9);
+  await confirm();
+  playMetalSongPerfectly();
+  const { round } = game.view.metal!;
+  assert.ok(round.won);
+  assert.equal(round.hits, round.notes.length);
+  await confirm();
   assert.equal(game.view.state, 'title');
+  assert.equal(game.view.metal, null);
   play(1);
   await confirm();
-  assert.equal(game.view.state, 'playing');
   assert.equal(game.view.roundNumber, 1);
   assert.equal(game.view.round!.score, 0);
+});
+
+test('a lost two-button song is played again', async () => {
+  game = createGame(8);
+  await confirm();
+  play(40);
+  assert.equal(game.view.state, 'result');
+  assert.ok(!game.view.metal!.round.won);
+  await confirm();
+  assert.equal(game.view.state, 'playing');
+  assert.equal(game.view.metal!.songNumber, 2);
+});
+
+test('a two-button song continues slightly earlier after a pause', async () => {
+  game = createGame(7);
+  await confirm();
+  play(4);
+  game.pause();
+  const pausedAt = game.view.metal!.time;
+  await confirm();
+  play(0.5);
+  assert.ok(game.view.metal!.time < pausedAt);
+  play(2);
+  assert.ok(game.view.metal!.time > pausedAt);
 });
 
 test('the transformation can be paused', async () => {

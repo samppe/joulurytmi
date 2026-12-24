@@ -6,6 +6,7 @@
 import { cycle } from '../song/structure.ts';
 import { BEATS_PER_SECOND, METAL_AT, STICK_HITS } from '../story/transformation.ts';
 import type { AudioEngine } from './AudioEngine.ts';
+import { Guitar } from './Guitar.ts';
 import type { Instruments } from './Instruments.ts';
 import type { SongClock } from './SongClock.ts';
 
@@ -38,7 +39,8 @@ export class FinaleMusic {
   private readonly clock: SongClock;
   private readonly instruments: Instruments;
   private readonly openingCues: readonly Cue[];
-  private isPlaying = false;
+  /** Null until the music starts. */
+  private leadGuitar: Guitar | null = null;
   private nextCue = 0;
   private nextStep = 0;
 
@@ -55,14 +57,15 @@ export class FinaleMusic {
 
   /** @param startTime where to begin, in seconds from the start of the transformation */
   start(startTime: number) {
-    this.isPlaying = true;
+    const setup = { pan: 0, volume: 0.16, detune: 0 };
+    this.leadGuitar = new Guitar(this.engine, setup, this.engine.outputGain(true));
     this.nextCue = this.openingCues.filter((cue) => cue.time < startTime).length;
     this.nextStep = Math.max(0, Math.ceil((startTime - METAL_AT) / STEP_SECONDS));
   }
 
   /** Call often. Schedules the sounds that are about to be heard. */
   scheduleUpcomingSounds() {
-    if (!this.isPlaying || !this.engine.isRunning) return;
+    if (!this.leadGuitar || !this.engine.isRunning) return;
     const isSoon = (time: number) =>
       this.clock.startTime + time < this.engine.now + LOOKAHEAD_SECONDS;
     const playUnlessLate = (time: number, play: (audioTime: number) => void) => {
@@ -87,15 +90,15 @@ export class FinaleMusic {
     // Every note of the melody is picked again on every step.
     const eighths = cycle(MELODY, bar).slice(0, Math.floor(stepInBar / 2) + 1);
     const note = eighths.findLast((midi) => midi > 0)!;
-    this.instruments.guitar(time, [note], STEP_SECONDS * 1.1, 0.07);
+    this.leadGuitar!.playNote(time, note, STEP_SECONDS);
 
     const root = cycle(CHORD_ROOTS, bar);
     if (stepInBar % 8 === 0) {
-      this.instruments.guitar(time, [root, root + 7], STEP_SECONDS * 7.5, 0.1);
+      this.instruments.powerChord(time, root, STEP_SECONDS * 8, 0.18);
     }
     if (stepInBar % 2 === 0) this.instruments.bass(time, root, STEP_SECONDS * 1.7);
 
-    this.instruments.kick(time, 0.3, 0.5);
+    this.instruments.metalKick(time);
     if (stepInBar % 4 === 2) this.instruments.snare(time, 0.8);
     if (stepInBar % 4 === 0) this.instruments.sleighBells(time, 0.12);
     if (step % (4 * STEPS_PER_BAR) === 0) this.instruments.crash(time, 0.28);

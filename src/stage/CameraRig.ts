@@ -10,13 +10,16 @@ const HALF_VIEW = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
 const HALF_WIDTH_TO_SHOW = { singers: 2.2, band: 2.75 };
 const HALF_HEIGHT_TO_SHOW = 3.7;
 /** Height of the picture's center as a share of its height; leaves room for the lyrics below. */
-const CENTER_HEIGHT = 0.22;
+const CENTER_HEIGHT = { lyrics: 0.22, buttons: 0.07 };
 const FOLLOW_SPEED = 4;
 
 export class CameraRig {
   readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 80);
   /** Backs up to make room for the drums beside Santa. */
   showsBand = false;
+  /** Turns down to show more snow in front of the band. */
+  leavesRoomForButtons = false;
+  private centerHeight = CENTER_HEIGHT.lyrics;
   private aspect = 1;
   private halfWidth = HALF_WIDTH_TO_SHOW.singers;
   private lean = 0;
@@ -40,6 +43,8 @@ export class CameraRig {
 
     const targetHalfWidth = HALF_WIDTH_TO_SHOW[this.showsBand ? 'band' : 'singers'];
     this.halfWidth += (targetHalfWidth - this.halfWidth) * follow;
+    const targetHeight = CENTER_HEIGHT[this.leavesRoomForButtons ? 'buttons' : 'lyrics'];
+    this.centerHeight += (targetHeight - this.centerHeight) * follow;
     this.placeCamera(bounceAt(beat) * 0.05);
   }
 
@@ -50,7 +55,7 @@ export class CameraRig {
     );
     sharedUniforms.uFogRange.value.set(distance + 4, distance + 26);
 
-    const centerY = distance * HALF_VIEW * 2 * CENTER_HEIGHT;
+    const centerY = distance * HALF_VIEW * 2 * this.centerHeight;
     const z = distance * this.zoom - bounce;
     this.camera.position.set(this.lean * 2.2, centerY + 1.3, z);
     this.camera.lookAt(this.lean * 0.5, centerY, 0);

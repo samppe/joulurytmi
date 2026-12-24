@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { songs } from '../src/songs/index.ts';
-import { MAIN_HINT_PHRASE, METAL, SONG_LOOKS, lookDuring, type Look } from '../src/story/looks.ts';
+import { metalSongs } from '../src/songs/metal/index.ts';
+import {
+  MAIN_HINT_PHRASE,
+  METAL,
+  METAL_SONG_LOOKS,
+  SONG_LOOKS,
+  lookDuring,
+  type Look,
+} from '../src/story/looks.ts';
 
 const GROWING = {
   santaInstrument: ['microphone', 'bass'],
@@ -16,6 +24,7 @@ const GROWING = {
 
 test('every song has its own look', () => {
   assert.equal(SONG_LOOKS.length, songs.length);
+  assert.equal(METAL_SONG_LOOKS.length, metalSongs.length);
 });
 
 test('a hint never disappears', () => {

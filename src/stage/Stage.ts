@@ -95,9 +95,11 @@ export class Stage {
   }
 
   private wearAroundCharacters(look: Look) {
-    this.tree.wear(this.sprites[`${look.tree}Tree`], look.tree === 'metal');
+    const star = look.isConcert ? 'none' : look.tree === 'metal' ? 'ice' : 'gold';
+    this.tree.wear(this.sprites[`${look.tree}Tree`], star);
     this.scenery.wear(look);
     this.cameraRig.showsBand = look.drums !== 'none';
+    this.cameraRig.leavesRoomForButtons = look.isConcert;
     setWeather(look.sky);
   }
 
@@ -152,7 +154,7 @@ export class Stage {
     if (this.look.starGlint) this.tree.glint(seconds);
     this.roundResult = won ? 'won' : 'lost';
     this.tree.isLit = won;
-    if (won) this.confetti.burst(0, 4.5, 0, 36);
+    if (won && !this.look.isConcert) this.confetti.burst(0, 4.5, 0, 36);
   }
 
   /** The music stops and the lights of the tree go out. The ornaments stay. */

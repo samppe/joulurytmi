@@ -28,7 +28,9 @@ export interface Look {
   readonly tree: 'gold' | 'chains' | 'paint' | 'metal';
   readonly amplifiers: 'none' | 'one' | 'wall';
   readonly landscape: Outfit;
-  readonly sky: 'christmas' | 'cold' | 'metal';
+  readonly sky: 'christmas' | 'cold' | 'metal' | 'aurora' | 'polarNight';
+  /** The two-button songs have no star or colorful confetti, and need room for the buttons. */
+  readonly isConcert: boolean;
   /** The star flashes in icy blue once when the song ends. */
   readonly starGlint: boolean;
   readonly sound: Sound;
@@ -46,6 +48,7 @@ export const CHRISTMAS: Look = {
   amplifiers: 'none',
   landscape: 'christmas',
   sky: 'christmas',
+  isConcert: false,
   starGlint: false,
   sound: {
     drumWeight: 0,
@@ -118,6 +121,15 @@ export const METAL: Look = change(
   },
   { drumWeight: 1, bassDistortion: 1, rhythmGuitar: 1 },
 );
+
+const concert = change(METAL, { isConcert: true });
+
+/** The looks of the two-button songs, in playing order. */
+export const METAL_SONG_LOOKS: readonly Look[] = [
+  change(concert, { sky: 'aurora' }),
+  concert,
+  change(concert, { sky: 'polarNight' }),
+];
 
 /**
  * @param songNumber 1 is the first song

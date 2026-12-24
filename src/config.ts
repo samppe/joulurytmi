@@ -19,3 +19,15 @@ export const ORNAMENTS_TO_WIN_RATIO = 10 / 16;
 
 /** Beats per minute added on every new round, and the upper limit. */
 export const TEMPO = { increasePerRound: 10, max: 146 };
+
+/** The two-button songs. */
+export const METAL = {
+  /** Tighter than in the sung songs, because the notes are closer to each other. */
+  hitWindow: { perfect: 0.045, good: 0.1 },
+  points: { perfect: 100, good: 50 },
+  /** The multiplier grows by one after this many notes in a row, up to the maximum. */
+  notesPerMultiplier: 10,
+  maxMultiplier: 4,
+  /** Energy is between 0 and 1. The song ends if it runs out. */
+  energy: { start: 0.6, perfect: 0.02, good: 0.012, missed: -0.035, stray: -0.02 },
+};

@@ -133,7 +133,9 @@ export class Puppet {
 
     const stretch = 1 - 0.05 * (1 - bounce) + accent * 0.1;
     this.figure.scale.set(this.rig.scale * (2 - stretch), this.rig.scale * stretch, 1);
-    this.figure.position.y = accent > 0 ? Math.sin(accent * Math.PI) * 0.28 : 0;
+    // Headbangers keep their feet on the ground, because the notes come fast.
+    const jumpHeight = bangsHead ? 0.06 : 0.28;
+    this.figure.position.y = accent > 0 ? Math.sin(accent * Math.PI) * jumpHeight : 0;
     this.figure.rotation.y = easeInOut(spinProgress) * Math.PI * 2;
 
     this.torso.rotation.z = sway * 0.05 + accent * (this.leansLeft ? 0.1 : -0.1);

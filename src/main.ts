@@ -21,12 +21,13 @@ async function main() {
   viewport.onResize(({ width, height }) => stage.resize(width, height));
 
   // For trying out songs: index.html?song=3 begins from the third one, and the number
-  // after the last song begins from the transformation.
+  // after the last song begins from the transformation. The two-button songs come after it.
   const songNumber = Number(new URLSearchParams(location.search).get('song')) || 1;
   const firstRound = Math.max(1, Math.floor(songNumber));
   const game = new Game(stage, hud, viewport, new HighScore(), firstRound);
   listenForInput({
     onTap: (timestamp, position) => game.tap(timestamp, position),
+    onLaneKey: (timestamp, lane) => game.press(timestamp, lane),
     onConfirm: (position) => game.confirm(position),
     onTogglePause: () => game.togglePause(),
   });

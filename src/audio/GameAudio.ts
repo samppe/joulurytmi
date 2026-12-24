@@ -6,11 +6,13 @@
  * game closes it on every pause and continues with a new one.
  */
 import { elfPitch, finalChord } from '../song/harmony.ts';
+import type { MetalSong } from '../song/MetalSong.ts';
 import type { Song } from '../song/Song.ts';
 import type { Note } from '../rules/types.ts';
 import { AudioEngine } from './AudioEngine.ts';
 import { FinaleMusic } from './FinaleMusic.ts';
 import { Instruments } from './Instruments.ts';
+import { MetalBand } from './MetalBand.ts';
 import { Sequencer, type SoundOfPhrase } from './Sequencer.ts';
 import { ELF_VOICE, Singer } from './Singer.ts';
 import { SongClock } from './SongClock.ts';
@@ -29,6 +31,9 @@ export class GameAudio {
     this.singer,
   );
   private readonly finaleMusic = new FinaleMusic(this.engine, this.clock, this.instruments);
+
+  /** Null until a two-button song starts. */
+  private metalBand: MetalBand | null = null;
 
   /** @param onInterrupted called when the system stops the sound, for example for a phone call */
   constructor(onInterrupted: () => void) {
@@ -60,6 +65,24 @@ export class GameAudio {
     this.finaleMusic.start(time);
   }
 
+  startMetalSong(song: MetalSong, songTime = 0) {
+    this.clock.start(songTime);
+    this.metalBand = new MetalBand(this.engine, this.clock, this.instruments);
+    this.metalBand.start(song, songTime);
+  }
+
+  /** Lets the player hear whether the notes are being hit. */
+  setGuitarsAudible(areAudible: boolean) {
+    this.metalBand?.setGuitarsAudible(areAudible);
+  }
+
+  /** The song was lost in the middle. */
+  stopMetalSong() {
+    this.metalBand = null;
+    this.instruments.powerChord(this.engine.now, 28, 1.6, 0.16);
+    this.instruments.crash(this.engine.now, 0.25);
+  }
+
   isStuck(): boolean {
     return this.clock.isStuck();
   }
@@ -67,6 +90,7 @@ export class GameAudio {
   scheduleUpcomingSteps() {
     this.sequencer.scheduleUpcomingSteps();
     this.finaleMusic.scheduleUpcomingSounds();
+    this.metalBand?.scheduleUpcomingSounds();
   }
 
   songTimeAt(timestamp: number): number {

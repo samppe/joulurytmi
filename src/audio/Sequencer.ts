@@ -123,16 +123,14 @@ export class Sequencer {
     if (interval !== undefined) {
       const { root } = chordAt(song, step);
       const pitch = BASS_OCTAVE + root + interval;
-      if (sound.bassDistortion > 0) {
-        const volume = 0.07 * sound.bassDistortion;
-        this.instruments.guitar(time, [pitch], this.stepSeconds * 1.7, volume);
-      }
+      const duration = this.stepSeconds * 1.7;
       if (sound.rhythmGuitar > 0) {
-        const powerChord = [GUITAR_OCTAVE + root, GUITAR_OCTAVE + root + 7];
-        const volume = 0.09 * sound.rhythmGuitar;
-        this.instruments.guitar(time, powerChord, this.stepSeconds * 1.5, volume);
+        const volume = 0.12 * sound.rhythmGuitar;
+        this.instruments.powerChord(time, GUITAR_OCTAVE + root, duration, volume);
+      } else if (sound.bassDistortion > 0) {
+        this.instruments.guitarNote(time, pitch, duration, 0.1 * sound.bassDistortion);
       }
-      this.instruments.bass(time, pitch, this.stepSeconds * 1.7);
+      this.instruments.bass(time, pitch, duration);
     }
   }
 
@@ -191,8 +189,7 @@ export class Sequencer {
       this.instruments.synth(time, midi, 2.2, 0.16, 'triangle');
     }
     if (sound.finalChordGuitar > 0) {
-      const low = pitches[0] - 24;
-      this.instruments.guitar(time, [low, low + 7], 2.2, 0.14 * sound.finalChordGuitar);
+      this.instruments.powerChord(time, pitches[0] - 24, 1.8, 0.14 * sound.finalChordGuitar);
     }
     this.instruments.kick(time, sound.drumWeight);
     this.instruments.sleighBells(time, 0.3);

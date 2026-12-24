@@ -4,8 +4,11 @@
  *
  *   title ──> loading ──> playing ──> result ──> loading ...
  *     ▲                                 │
- *     │                                 ▼ after the last song
- *     └────────── finale <────── transformation
+ *     │                                 ▼ after the last sung song
+ *     │   loading <── finale <── transformation
+ *     │      │
+ *     │      ▼
+ *     └── playing and result, now with the two-button songs
  *
  * Everything that has music can be paused.
  */
@@ -14,8 +17,10 @@ import type { GameState, GameView } from './GameView.ts';
 import type { HighScore } from './highScore.ts';
 import type { Hud } from './hud/Hud.ts';
 import { isOnPauseButton } from './hud/PauseButton.ts';
+import { MetalRound, type MetalEvent } from './rules/MetalRound.ts';
 import { RhythmRound } from './rules/RhythmRound.ts';
 import type { GameEvent } from './rules/types.ts';
+import { beatAt, type Lane } from './song/MetalSong.ts';
 import {
   INTRO_STEPS,
   STEPS_PER_BAR,
@@ -25,8 +30,9 @@ import {
   secondsPerStep,
 } from './song/structure.ts';
 import { songForRound, songs, tempoForRound } from './songs/index.ts';
+import { metalSongs } from './songs/metal/index.ts';
 import type { Singer, Stage } from './stage/Stage.ts';
-import { CHRISTMAS, METAL, lookDuring, type Look } from './story/looks.ts';
+import { CHRISTMAS, METAL, METAL_SONG_LOOKS, lookDuring, type Look } from './story/looks.ts';
 import { BEATS_PER_SECOND, FINALE_AT, METAL_AT, darknessAt } from './story/transformation.ts';
 import type { Point, Viewport } from './Viewport.ts';
 
@@ -36,6 +42,10 @@ const RESULT_LOCK_SECONDS = 1.3;
 /** The singer changes slightly before the bar does, which prepares the player. */
 const SINGER_LEAD_STEPS = { santa: 4, elf: 2 };
 const LONGEST_FRAME_SECONDS = 0.1;
+/** The rounds are numbered: the sung songs, the transformation and the two-button songs. */
+const TRANSFORMATION_ROUND = songs.length + 1;
+/** A paused two-button song continues slightly earlier, so that the thumbs find the rhythm. */
+const METAL_REWIND_SECONDS = 1.5;
 
 export class Game {
   private readonly stage: Stage;
@@ -50,6 +60,8 @@ export class Game {
   private isRetry = false;
   private scoreBeforeRound = 0;
   private round: RhythmRound | null = null;
+  /** Null except during the two-button songs. */
+  private metalRound: MetalRound | null = null;
   private tempo = 0;
   /** Seconds from the start of the song. Stays still during a pause. */
   private songTime = 0;
@@ -59,7 +71,7 @@ export class Game {
   private resultShownAt = 0;
   private lastFrameAt = performance.now();
 
-  /** @param firstRound for trying things out: 6 goes straight to the transformation */
+  /** @param firstRound for trying things out: 6 goes to the transformation, 7 to the first two-button song */
   constructor(stage: Stage, hud: Hud, viewport: Viewport, highScore: HighScore, firstRound = 1) {
     this.stage = stage;
     this.hud = hud;
@@ -78,6 +90,12 @@ export class Game {
       step: this.step,
       transformationTime: this.transformationTime,
       isLastSong: this.roundNumber === songs.length,
+      metal: this.metalRound && {
+        round: this.metalRound,
+        time: this.songTime,
+        songNumber: this.roundNumber - TRANSFORMATION_ROUND,
+        songCount: metalSongs.length,
+      },
       highScore: this.highScore.value,
       canContinue: seconds - this.resultShownAt > RESULT_LOCK_SECONDS,
     };
@@ -86,7 +104,18 @@ export class Game {
   /** @param position where the page was touched, if it was */
   tap(timestamp: number, position?: Point) {
     if (this.state !== 'playing' || this.isPauseButtonAt(position)) return;
+    if (this.metalRound) {
+      if (position) this.press(timestamp, this.laneAt(position));
+      return;
+    }
     this.handleEvents(this.round!.tap(this.audio!.songTimeAt(timestamp)));
+  }
+
+  /** One of the two buttons was pressed. */
+  press(timestamp: number, lane: Lane) {
+    if (this.state !== 'playing' || !this.metalRound) return;
+    this.hud.showPress(lane, performance.now() / 1000);
+    this.handleMetalEvents(this.metalRound.press(lane, this.audio!.songTimeAt(timestamp)));
   }
 
   confirm(position?: Point) {
@@ -100,7 +129,8 @@ export class Game {
     } else if (this.state === 'result' && this.view.canContinue) {
       this.leaveResult();
     } else if (this.state === 'finale') {
-      this.returnToTitle();
+      this.roundNumber++;
+      void this.startRound();
     }
   }
 
@@ -123,7 +153,10 @@ export class Game {
     const deltaSeconds = Math.min((now - this.lastFrameAt) / 1000, LONGEST_FRAME_SECONDS);
     this.lastFrameAt = now;
 
-    if (this.state === 'playing') this.advanceSong(now);
+    if (this.state === 'playing') {
+      if (this.metalRound) this.advanceMetalSong(now);
+      else this.advanceSong(now);
+    }
     if (this.state === 'transformation' || this.state === 'finale') this.advanceTransformation(now);
     if (this.state !== 'paused' && this.transformationTime !== null) {
       const beat = Math.max(0, this.transformationTime - METAL_AT) * BEATS_PER_SECOND;
@@ -131,8 +164,8 @@ export class Game {
       this.stage.render({ seconds, deltaSeconds, beat, singer: null, darkness });
     } else if (this.state !== 'paused') {
       const isPlaying = this.state === 'playing';
-      const beat = isPlaying ? this.step / STEPS_PER_BEAT : seconds * IDLE_BEATS_PER_SECOND;
-      const singer = isPlaying ? this.currentSinger() : null;
+      const beat = isPlaying ? this.currentBeat() : seconds * IDLE_BEATS_PER_SECOND;
+      const singer = isPlaying && !this.metalRound ? this.currentSinger() : null;
       this.stage.render({ seconds, deltaSeconds, beat, singer });
     }
     this.hud.draw(this.viewport.layout, this.view);
@@ -148,8 +181,22 @@ export class Game {
     return isOnPauseButton(this.viewport.toPixels(position), this.viewport.layout);
   }
 
+  private laneAt(position: Point): Lane {
+    const isLeft = this.viewport.toPixels(position).x < this.viewport.layout.width / 2;
+    return isLeft ? 'left' : 'right';
+  }
+
+  private currentBeat(): number {
+    if (this.metalRound) return beatAt(this.metalRound.song, this.songTime);
+    return this.step / STEPS_PER_BEAT;
+  }
+
   private leaveResult() {
-    const { won, score } = this.round!;
+    const { won, score } = this.metalRound ?? this.round!;
+    if (won && this.roundNumber === TRANSFORMATION_ROUND + metalSongs.length) {
+      this.returnToTitle();
+      return;
+    }
     this.isRetry = !won;
     if (won) {
       this.scoreBeforeRound = score;
@@ -166,6 +213,7 @@ export class Game {
     this.isRetry = false;
     this.scoreBeforeRound = 0;
     this.round = null;
+    this.metalRound = null;
     this.transformationTime = null;
     this.stage.wear(CHRISTMAS);
     this.stage.startRound();
@@ -174,8 +222,12 @@ export class Game {
   private async startRound() {
     this.state = 'loading';
     if (!(await this.openAudio())) return;
-    if (this.roundNumber > songs.length) {
+    if (this.roundNumber === TRANSFORMATION_ROUND) {
       this.startTransformation();
+      return;
+    }
+    if (this.roundNumber > TRANSFORMATION_ROUND) {
+      this.startMetalSong();
       return;
     }
 
@@ -198,6 +250,9 @@ export class Game {
     if (this.transformationTime !== null) {
       this.audio!.startTransformation(this.transformationTime);
       this.state = 'transformation';
+    } else if (this.metalRound) {
+      this.audio!.startMetalSong(this.metalRound.song, this.songTime - METAL_REWIND_SECONDS);
+      this.state = 'playing';
     } else {
       this.startSongMusic();
       this.state = 'playing';
@@ -221,6 +276,56 @@ export class Game {
     this.stage.startTransformation();
     this.state = 'transformation';
     if (document.hidden) this.pause();
+  }
+
+  private startMetalSong() {
+    const index = Math.min(this.roundNumber - TRANSFORMATION_ROUND, metalSongs.length) - 1;
+    this.metalRound = new MetalRound(metalSongs[index], this.scoreBeforeRound);
+    this.transformationTime = null;
+    this.songTime = 0;
+    this.audio!.startMetalSong(this.metalRound.song);
+    this.stage.wear(METAL_SONG_LOOKS[index]);
+    this.stage.startRound();
+    this.hud.clearFeedback();
+    this.state = 'playing';
+    if (document.hidden) this.pause();
+  }
+
+  private advanceMetalSong(now: number) {
+    if (this.audio!.isStuck()) {
+      this.pause();
+      return;
+    }
+    this.scheduleSound();
+    this.songTime = this.audio!.songTimeAt(now);
+    this.handleMetalEvents(this.metalRound!.update(this.songTime));
+  }
+
+  private handleMetalEvents(events: MetalEvent[]) {
+    const seconds = performance.now() / 1000;
+    for (const event of events) {
+      this.hud.showMetalFeedback(event, seconds);
+      switch (event.type) {
+        case 'laneHit':
+          this.audio!.setGuitarsAudible(true);
+          this.stage.sing(event.lane === 'left' ? 'santa' : 'elf', seconds);
+          break;
+        case 'laneMissed':
+          this.audio!.setGuitarsAudible(false);
+          break;
+        case 'strayPress':
+          this.audio!.playStrayTap();
+          break;
+        case 'metalFinished':
+          this.state = 'result';
+          this.resultShownAt = seconds;
+          this.stage.finishRound(event.won, seconds);
+          if (!event.won) this.audio!.stopMetalSong();
+          this.highScore.record(this.metalRound!.score);
+          this.highScore.save();
+          break;
+      }
+    }
   }
 
   private advanceTransformation(now: number) {

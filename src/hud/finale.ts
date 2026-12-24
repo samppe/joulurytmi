@@ -2,6 +2,7 @@
 import type { GameView } from '../GameView.ts';
 import { FINALE_AT, LOGO_AT, flashAt } from '../story/transformation.ts';
 import type { ScreenLayout } from '../Viewport.ts';
+import { COLORS } from './colors.ts';
 import { drawCenteredText } from './PixelFont.ts';
 import { isBlinkVisible } from './screens.ts';
 import { TEXTS } from './texts.ts';
@@ -33,10 +34,10 @@ export function drawFinale(
 
   if (time >= FINALE_AT) {
     const y = height - safeBottom - (isPortrait ? 96 : 60);
-    drawCenteredText(context, TEXTS.toBeContinued, y, 3, ICE);
-    if (view.round) drawCenteredText(context, TEXTS.score(view.round.score), y + 32, 1, '#fff');
+    drawCenteredText(context, TEXTS.metalInstructions[0], y, 2, COLORS.white);
+    drawCenteredText(context, TEXTS.metalInstructions[1], y + 20, 1, ICE);
     if (isBlinkVisible(view.seconds)) {
-      drawCenteredText(context, TEXTS.tapToStart, y + 46, 1, ICE);
+      drawCenteredText(context, TEXTS.tapToStart, y + 40, 2, ICE);
     }
   }
 }

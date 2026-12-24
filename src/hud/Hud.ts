@@ -1,13 +1,17 @@
 /** Everything drawn on top of the 3D scene. Chooses what to show based on the game's state. */
-import type { GameView } from '../GameView.ts';
+import type { GameView, MetalView } from '../GameView.ts';
 import type { RhythmRound } from '../rules/RhythmRound.ts';
 import type { GameEvent } from '../rules/types.ts';
 import { INTRO_STEPS, STEPS_PER_PHRASE, endStep, phraseStart } from '../song/structure.ts';
 import type { Sprites } from '../sprites.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
+import type { MetalEvent } from '../rules/MetalRound.ts';
+import type { Lane } from '../song/MetalSong.ts';
 import { drawFinale } from './finale.ts';
+import { Highway } from './Highway.ts';
 import { drawLyrics } from './Lyrics.ts';
+import { drawMetalResult, drawMetalStatus, drawSongTitle } from './metalScreens.ts';
 import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
 import { drawIntro, drawPauseOverlay, drawResultScreen, drawTitleScreen } from './screens.ts';
@@ -26,6 +30,7 @@ const SMALLEST_SHOWN_COMBO = 5;
 export class Hud {
   private readonly context: CanvasRenderingContext2D;
   private readonly timeline: Timeline;
+  private readonly highway: Highway;
   private readonly ornamentIcon: HTMLImageElement;
   private readonly metalLogo: HTMLImageElement;
   private feedback: Feedback | null = null;
@@ -33,6 +38,7 @@ export class Hud {
   constructor(canvas: HTMLCanvasElement, sprites: Sprites) {
     this.context = canvas.getContext('2d')!;
     this.timeline = new Timeline(this.context, sprites);
+    this.highway = new Highway(this.context);
     this.ornamentIcon = sprites.tree.ornament.image;
     this.metalLogo = sprites.finale.logo.image;
   }
@@ -59,12 +65,26 @@ export class Hud {
     }
   }
 
+  /** Lights up one of the two buttons. */
+  showPress(lane: Lane, seconds: number) {
+    this.highway.showPress(lane, seconds);
+  }
+
+  showMetalFeedback(event: MetalEvent, seconds: number) {
+    if (event.type === 'laneHit') this.highway.showHit(event.lane, seconds);
+    if (event.type === 'laneMissed') this.highway.showMiss(event.lane, seconds);
+  }
+
   draw(layout: ScreenLayout, view: GameView) {
     const { context } = this;
     context.clearRect(0, 0, layout.width, layout.height);
     if (view.transformationTime !== null) {
       drawFinale(context, layout, view, view.transformationTime, this.metalLogo);
       if (view.state === 'paused') drawPauseOverlay(context, layout);
+      return;
+    }
+    if (view.metal && view.state !== 'loading') {
+      this.drawMetal(layout, view, view.metal);
       return;
     }
     if (!view.round || view.state === 'title' || view.state === 'loading') {
@@ -77,6 +97,18 @@ export class Hud {
       return;
     }
     this.drawSong(layout, view, view.round);
+    if (view.state === 'paused') drawPauseOverlay(context, layout);
+  }
+
+  private drawMetal(layout: ScreenLayout, view: GameView, metal: MetalView) {
+    const { context } = this;
+    drawMetalStatus(context, layout, view, metal);
+    if (view.state === 'result') {
+      drawMetalResult(context, layout, view, metal);
+      return;
+    }
+    this.highway.draw(layout, metal, view.seconds);
+    drawSongTitle(context, layout, metal);
     if (view.state === 'paused') drawPauseOverlay(context, layout);
   }
 

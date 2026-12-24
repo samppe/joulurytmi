@@ -64,9 +64,10 @@ export class ChristmasTree {
     }
   }
 
-  wear(faces: TreeSprites, hasIceStar: boolean) {
+  wear(faces: TreeSprites, star: 'gold' | 'ice' | 'none') {
     this.faces = faces;
-    this.starColors = hasIceStar ? ICE_STAR : GOLD_STAR;
+    this.star.visible = star !== 'none';
+    this.starColors = star === 'gold' ? GOLD_STAR : ICE_STAR;
   }
 
   /** The star flashes in icy blue once. */

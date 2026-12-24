@@ -3,6 +3,10 @@
 A one-tap Christmas rhythm game in the style of early PlayStation games. Santa sings a line, you
 repeat its rhythm by tapping the screen, and the tree gets an ornament for every line you get right.
 
+After five songs the show turns into winter metal, and the game changes too: notes come down two
+lanes, and you press the left and right button with your thumbs. On a keyboard, use the arrow keys
+or F and J.
+
 The whole game is a single HTML file that works offline. Play it at
 <https://samppe.github.io/joulurytmi/>.
 
@@ -34,6 +38,7 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 
 - **`rules/RhythmRound.ts`** contains the rules. It is told the time and the taps, and it answers
   with a list of events. It does not know about sound, graphics or the browser.
+- **`rules/MetalRound.ts`** contains the rules of the two-button songs in the same way.
 - **`Game.ts`** moves between the title, the songs, the results and the finale, and passes the events
   on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
@@ -78,6 +83,31 @@ are written `F-C`.
 
 A song has 1–16 phrases. `npm test` tells you which phrase has a mistake in it.
 
+### Add or change a two-button song
+
+These songs are in `src/songs/metal/`. A song is a list of sections, each with its own tempo:
+
+```ts
+{
+  bars: 4,
+  tempo: [140, 150],
+  drums: 'gallop',
+  riff: 'E2:4 e2:2 e2:2 G2:8',
+  lead: 'B4:8 G4:8',
+  tremolo: true,
+  buttons: 'L...R...L.R.B...',
+}
+```
+
+- `riff` has notes and their lengths in steps. `E2` is a ringing power chord, `e2` a short muted
+  note and `-` a rest. `lead` is the melody guitar.
+- `buttons` has one character per step: `L`, `R`, `B` for both, or a dot.
+- `riff`, `lead` and `buttons` repeat until the section ends. Their length must be full bars.
+- The drum patterns are in `src/song/MetalSong.ts`.
+
+Add a new song to `src/songs/metal/index.ts` and its look to `METAL_SONG_LOOKS` in
+`src/story/looks.ts`. Open <http://localhost:8080/?song=7> to begin from the first of these songs.
+
 ### Change the metal hints
 
 Every song adds small hints of what is coming. They are listed in `src/story/looks.ts`, where each
@@ -103,4 +133,5 @@ Edit the PNG files in `assets/` with any image editor and build again. Turn off 
 ### Change the difficulty
 
 Timing windows, points, the winning limit and the tempo are in `src/config.ts`. The starting tempo
-of each song is in the song's own file.
+of each song is in the song's own file. `METAL` in `config.ts` has the settings of the two-button
+songs, such as how much energy a missed note takes.

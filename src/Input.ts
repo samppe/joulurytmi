@@ -1,4 +1,5 @@
 /** Turns touches, clicks and key presses into the actions of the game. */
+import type { Lane } from './song/MetalSong.ts';
 import type { Point } from './Viewport.ts';
 
 export interface InputActions {
@@ -7,6 +8,8 @@ export interface InputActions {
    * The position on the page is missing when a key was used.
    */
   onTap(timestamp: number, position?: Point): void;
+  /** One of the keys that stand for the two buttons was pressed. */
+  onLaneKey(timestamp: number, lane: Lane): void;
   /**
    * Starts or continues the game, or presses a button on the screen. Fired when the finger is
    * lifted, because browsers allow sound to start only then.
@@ -16,10 +19,16 @@ export interface InputActions {
 }
 
 const TAP_KEYS = ['Space', 'Enter'];
+const LANE_KEYS: Record<string, Lane> = {
+  ArrowLeft: 'left',
+  KeyF: 'left',
+  ArrowRight: 'right',
+  KeyJ: 'right',
+};
 const PAUSE_KEYS = ['Escape', 'KeyP'];
 const LONGEST_BELIEVABLE_DELAY_MS = 150;
 
-export function listenForInput({ onTap, onConfirm, onTogglePause }: InputActions) {
+export function listenForInput({ onTap, onLaneKey, onConfirm, onTogglePause }: InputActions) {
   addEventListener('pointerdown', (event) => {
     if (event.button === 0) onTap(timestampOf(event), positionOf(event));
   });
@@ -29,6 +38,7 @@ export function listenForInput({ onTap, onConfirm, onTogglePause }: InputActions
   addEventListener('keydown', (event) => {
     if (event.repeat) return;
     if (PAUSE_KEYS.includes(event.code)) onTogglePause();
+    if (event.code in LANE_KEYS) onLaneKey(timestampOf(event), LANE_KEYS[event.code]);
     if (!TAP_KEYS.includes(event.code)) return;
     event.preventDefault();
     onTap(timestampOf(event));
