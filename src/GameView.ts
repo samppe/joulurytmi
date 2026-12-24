@@ -9,6 +9,7 @@ import type { RhythmRound } from './rules/RhythmRound.ts';
 export type GameState =
   | 'title'
   | 'menu'
+  | 'tutorial'
   | 'loading'
   | 'playing'
   | 'paused'
@@ -88,7 +89,7 @@ export interface GameView {
   /** Null except at the very end. */
   readonly ending: EndingView | null;
   /**
-   * False for a moment after a round and in the ending, so that a late tap does not skip the result. While loading,
+   * False for a moment after a round and in the tutorial and the ending, so that a late tap does not skip them. While loading,
    * true means that the sound has not started and needs another tap.
    */
   readonly canContinue: boolean;

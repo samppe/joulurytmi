@@ -10,6 +10,8 @@
  *     │
  *     └── ending <── after the last song of the last chapter
  *
+ * The first strummed song begins with a tutorial, which comes before loading.
+ *
  * The program in songs/catalog.ts tells what is played on each round. Everything that has music can be paused. A pause and a result also lead back to the menu.
  */
 import { GameAudio } from './audio/GameAudio.ts';
@@ -58,6 +60,8 @@ const RESULT_LOCK_SECONDS = 1.3;
 const SINGER_LEAD_STEPS = { santa: 4, elf: 2 };
 const LONGEST_FRAME_SECONDS = 0.1;
 const SONG_TITLES = catalog.map(({ title }) => title);
+/** The first strummed song has its own instructions. */
+const TUTORIAL_ROUND = program.findIndex(({ kind }) => kind === 'strum') + 1;
 /** A paused song of the band continues slightly earlier, so that the thumbs find the rhythm. */
 const BAND_REWIND_SECONDS = 1.5;
 
@@ -83,6 +87,8 @@ export class Game {
   /** Null except during the strummed songs. */
   private strumRound: StrumRound | null = null;
   private readonly hands = new StrumHands();
+  /** The latest touch was a swipe, so lifting the finger does not end the tutorial. */
+  private isPracticing = false;
   private tempo = 0;
   /** Seconds from the start of the song. Stays still during a pause. */
   private songTime = 0;
@@ -154,13 +160,18 @@ export class Game {
     return { songs, selectedIndex: this.selectedIndex };
   }
 
+  /** The strings can be tried already in the tutorial. */
+  private get isStrumming(): boolean {
+    return this.state === 'tutorial' || (this.state === 'playing' && this.strumRound !== null);
+  }
+
   /** @param position where the page was touched, if it was */
   tap(timestamp: number, position?: Point, pointerId = 0) {
-    if (this.state !== 'playing' || this.isPauseButtonAt(position)) return;
-    if (this.strumRound) {
+    if (this.state === 'tutorial') this.isPracticing = false;
+    else if (this.state !== 'playing' || this.isPauseButtonAt(position)) return;
+    if (this.isStrumming) {
       if (!position) return;
-      const { layout } = this.viewport;
-      this.hands.touch(pointerId, this.viewport.toPixels(position), layout.width);
+      this.hands.touch(pointerId, this.viewport.toPixels(position), this.viewport.layout);
       this.updateChord(timestamp);
       return;
     }
@@ -173,9 +184,9 @@ export class Game {
 
   /** A finger moves on the screen. */
   drag(timestamp: number, position: Point, pointerId = 0) {
-    if (this.state !== 'playing' || !this.strumRound) return;
-    const { layout } = this.viewport;
-    const strum = this.hands.move(pointerId, this.viewport.toPixels(position), layout.width);
+    if (!this.isStrumming) return;
+    const pixels = this.viewport.toPixels(position);
+    const strum = this.hands.move(pointerId, pixels, this.viewport.layout);
     this.updateChord(timestamp);
     if (strum) this.strum(timestamp, strum);
   }
@@ -187,9 +198,13 @@ export class Game {
   }
 
   strum(timestamp: number, direction: Direction) {
-    if (this.state !== 'playing' || !this.strumRound) return;
+    if (!this.isStrumming) return;
     this.hud.showStrum(direction, performance.now() / 1000);
-    this.handleStrumEvents(this.strumRound.strum(direction, this.audio!.songTimeAt(timestamp)));
+    if (this.state === 'tutorial') {
+      this.isPracticing = true;
+      return;
+    }
+    this.handleStrumEvents(this.strumRound!.strum(direction, this.audio!.songTimeAt(timestamp)));
   }
 
   setChordKey(timestamp: number, chord: ChordButton, isDown: boolean) {
@@ -213,8 +228,10 @@ export class Game {
 
   confirm(position?: Point) {
     // Loading can be retried, in case the system refused to start the sound.
-    if (this.state === 'loading' || (this.state === 'title' && this.skipsMenu)) {
+    if (this.state === 'loading') {
       void this.startRound();
+    } else if (this.state === 'title' && this.skipsMenu) {
+      this.beginRound();
     } else if (this.state === 'title') {
       this.showMenu();
     } else if (this.state === 'menu') {
@@ -229,9 +246,12 @@ export class Game {
       this.leaveResult();
     } else if (this.state === 'ending' && this.view.canContinue) {
       this.showTitle();
+    } else if (this.state === 'tutorial') {
+      const isSwipe = position !== undefined && this.isPracticing;
+      if (!isSwipe && this.view.canContinue) void this.startRound();
     } else if (this.state === 'finale') {
       this.roundNumber++;
-      void this.startRound();
+      this.beginRound();
     }
   }
 
@@ -244,17 +264,19 @@ export class Game {
 
   togglePause() {
     if (this.state === 'menu') this.state = 'title';
+    else if (this.state === 'tutorial') this.showMenu();
     else if (this.view.result && this.view.canContinue) this.showMenu();
     else if (this.state === 'paused') void this.resume();
     else this.pause();
   }
 
   pause() {
+    // The music of the transformation may still be playing. A tap opens the sound again.
+    if (this.state === 'tutorial') this.closeAudio();
     if (!['playing', 'transformation', 'finale'].includes(this.state)) return;
     this.state = 'paused';
     this.hands.reset();
-    this.audio!.close();
-    this.audio = null;
+    this.closeAudio();
   }
 
   /** Call on every animation frame. */
@@ -367,7 +389,7 @@ export class Game {
     const isAfterTransformation = program[round - 2]?.kind === 'transformation';
     const isNew = this.progress.recordOf(title).score === 0;
     this.roundNumber = isAfterTransformation && isNew ? round - 1 : round;
-    void this.startRound();
+    this.beginRound();
   }
 
   /** Opens another page of the menu, if at least its first song is open. */
@@ -377,30 +399,48 @@ export class Game {
 
   /** Everything returns to how it was before the first song. */
   private stopShow() {
-    this.audio?.close();
-    this.audio = null;
+    this.closeAudio();
     this.skipsMenu = false;
     this.isRetry = false;
+    this.clearRound();
+    this.stage.wear(CHRISTMAS);
+    this.stage.startRound();
+  }
+
+  private closeAudio() {
+    this.audio?.close();
+    this.audio = null;
+  }
+
+  private clearRound() {
     this.round = null;
     this.metalRound = null;
     this.strumRound = null;
     this.hands.reset();
     this.transformation = null;
     this.transformationTime = null;
-    this.stage.wear(CHRISTMAS);
+  }
+
+  /** Starts the round, or first tells how it is played. */
+  private beginRound() {
+    if (this.roundNumber === TUTORIAL_ROUND) this.showTutorial();
+    else void this.startRound();
+  }
+
+  private showTutorial() {
+    this.clearRound();
+    this.stage.wear(SUMMER_SONG_LOOKS[0]);
     this.stage.startRound();
+    this.isPracticing = false;
+    this.waitingSince = performance.now() / 1000;
+    this.state = 'tutorial';
   }
 
   private async startRound() {
     this.state = 'loading';
     this.waitingSince = performance.now() / 1000;
     if (!(await this.openAudio())) return;
-    this.round = null;
-    this.metalRound = null;
-    this.strumRound = null;
-    this.hands.reset();
-    this.transformation = null;
-    this.transformationTime = null;
+    this.clearRound();
     this.songTime = 0;
     this.hud.clearFeedback();
     const act = program[this.roundNumber - 1];

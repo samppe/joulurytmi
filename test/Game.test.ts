@@ -297,6 +297,9 @@ test('the last two-button song leads through the midsummer transformation', asyn
   play(12);
   assert.equal(game.view.state, 'finale');
   await confirm();
+  assert.equal(game.view.state, 'tutorial');
+  play(2);
+  await confirm();
   assert.equal(game.view.state, 'playing');
   assert.equal(game.view.strum!.songNumber, 1);
 });
@@ -337,6 +340,22 @@ function playStrumSongPerfectly() {
 test('the strummed song is won with two thumbs, and the ending leads to the title', async () => {
   game = createGame(13);
   await confirm();
+  assert.equal(game.view.state, 'tutorial');
+  await confirm();
+  assert.equal(game.view.state, 'tutorial', 'a late tap does not skip it');
+  play(2);
+  // Trying the strings does not start the song, but a tap does.
+  const lift = { x: 100, y: 250 };
+  game.tap(milliseconds, { x: 100, y: 200 });
+  game.drag(milliseconds, lift);
+  game.release(milliseconds);
+  game.confirm(lift);
+  assert.equal(game.view.state, 'tutorial');
+  game.tap(milliseconds, lift);
+  game.release(milliseconds);
+  game.confirm(lift);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(game.view.state, 'playing');
   playStrumSongPerfectly();
   const { round } = game.view.strum!;
   assert.ok(round.won);

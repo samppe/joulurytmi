@@ -7,8 +7,8 @@ After five songs the show turns into winter metal, and the game changes too: not
 lanes, and you press the left and right button with your thumbs. On a keyboard, use the arrow keys
 or F and J.
 
-After five metal songs the ice breaks and it is Midsummer. Now you strum: swipe across the strings
-with your right thumb in the direction of the arrow, and hold a chord button with the left one. On a
+After five metal songs the ice breaks and it is Midsummer. Now you strum: swipe up or down anywhere on
+the screen when an arrow reaches the strings, and hold a chord button with your left thumb. On a
 keyboard, strum with the up and down arrows and hold the chords with D and F. This chapter has one
 song so far.
 

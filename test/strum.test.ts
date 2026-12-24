@@ -107,16 +107,16 @@ for (const summerSong of summerSongs) {
   });
 }
 
-const WIDTH = 240;
+const LAYOUT = { width: 240, height: 520, safeTop: 0, safeBottom: 0, isPortrait: true };
 let hands: StrumHands;
 beforeEach(() => {
   hands = new StrumHands();
 });
 
 test('a thumb strums both ways without being lifted', () => {
-  hands.touch(1, { x: 180, y: 400 }, WIDTH);
+  hands.touch(1, { x: 180, y: 400 }, LAYOUT);
   const strums = [410, 420, 440, 460, 450, 440, 420, 440, 460].map((y) =>
-    hands.move(1, { x: 180, y }, WIDTH),
+    hands.move(1, { x: 180, y }, LAYOUT),
   );
   assert.deepEqual(
     strums.filter((strum) => strum),
@@ -124,13 +124,19 @@ test('a thumb strums both ways without being lifted', () => {
   );
 });
 
+test('strums anywhere except on the chord buttons', () => {
+  hands.touch(1, { x: 20, y: 200 }, LAYOUT);
+  assert.equal(hands.chord, null);
+  assert.equal(hands.move(1, { x: 20, y: 230 }, LAYOUT), 'down');
+});
+
 test('two thumbs work at the same time', () => {
-  hands.touch(1, { x: 30, y: 470 }, WIDTH);
-  hands.touch(2, { x: 180, y: 440 }, WIDTH);
+  hands.touch(1, { x: 30, y: 470 }, LAYOUT);
+  hands.touch(2, { x: 180, y: 440 }, LAYOUT);
   assert.equal(hands.chord, 'first');
-  assert.equal(hands.move(1, { x: 80, y: 500 }, WIDTH), null);
+  assert.equal(hands.move(1, { x: 80, y: 500 }, LAYOUT), null);
   assert.equal(hands.chord, 'second');
-  assert.equal(hands.move(2, { x: 180, y: 470 }, WIDTH), 'down');
+  assert.equal(hands.move(2, { x: 180, y: 470 }, LAYOUT), 'down');
   hands.lift(1);
   assert.equal(hands.chord, null);
 });

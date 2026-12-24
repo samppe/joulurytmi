@@ -60,7 +60,7 @@ export class StrumBoard {
     this.hitAt = seconds;
   }
 
-  draw(layout: ScreenLayout, { round, time }: StrumView, seconds: number) {
+  draw(layout: ScreenLayout, { round, time }: Pick<StrumView, 'round' | 'time'>, seconds: number) {
     const { context } = this;
     const perspective = perspectiveOf(layout);
     const areas = strumAreasOf(layout.width);
@@ -88,6 +88,20 @@ export class StrumBoard {
       const x = perspective.centerX + areas.strings * scale;
       this.drawArrow(x, heightAt(perspective, scale), scale, direction, result === 'missed');
     }
+  }
+
+  /** A blinking frame that points out the strings. */
+  drawFrame(layout: ScreenLayout, seconds: number) {
+    if (seconds % 0.8 > 0.5) return;
+    const { context } = this;
+    const { centerX, targetY } = perspectiveOf(layout);
+    const width = STRINGS.halfWidth * 2 + 10;
+    const height = (STRINGS.count - 1) * STRINGS.spacing + 15;
+    const left = Math.round(centerX + strumAreasOf(layout.width).strings - width / 2);
+    const top = Math.round(targetY - height / 2);
+    context.strokeStyle = COLORS.yellow;
+    context.lineWidth = 2;
+    context.strokeRect(left, top, width, height);
   }
 
   private drawHold(

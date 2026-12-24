@@ -26,6 +26,7 @@ import {
 } from './screens.ts';
 import { drawSongMenu } from './songMenu.ts';
 import { StrumBoard } from './StrumBoard.ts';
+import { StrumTutorial } from './StrumTutorial.ts';
 import { ACCURACY_TEXTS, RATING_TEXTS, TEXTS } from './texts.ts';
 import { TIMELINE_BOTTOM, Timeline } from './Timeline.ts';
 import { drawTransformation } from './transformationScreen.ts';
@@ -44,6 +45,7 @@ export class Hud {
   private readonly timeline: Timeline;
   private readonly highway: Highway;
   private readonly strumBoard: StrumBoard;
+  private readonly strumTutorial: StrumTutorial;
   private readonly ornamentIcon: HTMLImageElement;
   private readonly logos: Record<Transformation['name'], HTMLImageElement>;
   private feedback: Feedback | null = null;
@@ -53,6 +55,7 @@ export class Hud {
     this.timeline = new Timeline(this.context, sprites);
     this.highway = new Highway(this.context);
     this.strumBoard = new StrumBoard(this.context);
+    this.strumTutorial = new StrumTutorial(this.context);
     this.ornamentIcon = sprites.tree.ornament.image;
     const { blackMetal, midsummer } = sprites.logos;
     this.logos = { blackMetal: blackMetal.image, midsummer: midsummer.image };
@@ -93,6 +96,7 @@ export class Hud {
   /** The strings vibrate also when no note was hit. */
   showStrum(direction: Direction, seconds: number) {
     this.strumBoard.showStrum(direction, seconds);
+    this.strumTutorial.showStrum(direction, seconds);
   }
 
   showStrumFeedback(event: StrumEvent, seconds: number) {
@@ -107,6 +111,10 @@ export class Hud {
     context.clearRect(0, 0, layout.width, layout.height);
     if (view.state === 'loading') {
       drawLoadingScreen(context, layout, view);
+      return;
+    }
+    if (view.state === 'tutorial') {
+      this.strumTutorial.draw(layout, view.seconds, view.canContinue);
       return;
     }
     if (view.menu) {

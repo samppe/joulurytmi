@@ -4,7 +4,7 @@
  */
 import type { ChordButton, Direction } from './song/StrumSong.ts';
 import { strumAreaAt } from './strumAreas.ts';
-import type { Point } from './Viewport.ts';
+import type { Point, ScreenLayout } from './Viewport.ts';
 
 /** How far a thumb has to move in one direction, in low-resolution pixels. */
 const STRUM_DISTANCE = 16;
@@ -24,19 +24,21 @@ export class StrumHands {
     return [...this.chordThumbs.values()].at(-1) ?? null;
   }
 
-  touch(id: number, { x, y }: Point, screenWidth: number) {
-    const area = strumAreaAt(x, screenWidth);
-    if (area === 'strings') this.strummingThumbs.set(id, { top: y, bottom: y, direction: null });
+  touch(id: number, point: Point, layout: ScreenLayout) {
+    const area = strumAreaAt(point, layout);
+    if (area === 'strings')
+      this.strummingThumbs.set(id, { top: point.y, bottom: point.y, direction: null });
     else this.chordThumbs.set(id, area);
   }
 
   /** Returns the direction when a strum has just happened. */
-  move(id: number, { x, y }: Point, screenWidth: number): Direction | null {
+  move(id: number, point: Point, layout: ScreenLayout): Direction | null {
     if (this.chordThumbs.has(id)) {
-      // A chord thumb that slides too far to the right keeps holding the nearest chord.
-      const area = strumAreaAt(x, screenWidth);
-      this.chordThumbs.set(id, area === 'strings' ? 'second' : area);
+      // A chord thumb that slides off the buttons keeps holding the same chord.
+      const area = strumAreaAt(point, layout);
+      if (area !== 'strings') this.chordThumbs.set(id, area);
     }
+    const { y } = point;
     const thumb = this.strummingThumbs.get(id);
     if (!thumb) return null;
     thumb.top = Math.min(thumb.top, y);

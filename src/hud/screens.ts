@@ -111,8 +111,10 @@ export function drawEndingScreen(
   const { width, height, safeTop, safeBottom, isPortrait } = layout;
   const scale = isPortrait ? 4 : 3;
   const y = safeTop + (isPortrait ? height * 0.08 : 14);
-  drawWavingText(context, TEXTS.end, y, scale, [COLORS.yellow, '#ff9060'], view.seconds);
-  drawCenteredText(context, TEXTS.toBeContinued, y + scale * 11, 1, COLORS.paper);
+  const colors = [COLORS.yellow, '#ff9060'];
+  TEXTS.moreIsComing.forEach((line, index) => {
+    drawWavingText(context, line, y + index * scale * 11, scale, colors, view.seconds);
+  });
 
   const bottom = height - safeBottom - (isPortrait ? 96 : 60);
   const text = TEXTS.totalStars(stars, maxStars);
