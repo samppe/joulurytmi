@@ -36,6 +36,18 @@ test('places buttons and guitars in time', () => {
   assert.equal(beatAt(song, 2.25), 4.5);
 });
 
+test('drums never hit in the middle of a triplet, which would sound out of time', () => {
+  for (const { title, lead, drums, stepTimes } of metalSongs) {
+    for (const { time } of lead) {
+      const step = stepTimes.findLastIndex((stepTime) => stepTime <= time + 1e-6);
+      if (time - stepTimes[step] < 0.001) continue;
+      const stepSeconds = stepTimes[step + 1] - stepTimes[step];
+      const closest = Math.min(...drums.map((drum) => Math.abs(drum.time - time)));
+      assert.ok(closest > stepSeconds / 2, `${title} at ${time.toFixed(2)} s`);
+    }
+  }
+});
+
 test('a triplet divides two steps into three notes', () => {
   const { lead } = define({ lead: 'E5:2/3 F5:2/3 G5:2/3 A5:14' });
   const times = lead.slice(0, 4).map(({ time }) => time.toFixed(3));

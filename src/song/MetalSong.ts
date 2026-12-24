@@ -63,18 +63,30 @@ export interface GuitarNote {
 export interface DrumHit {
   readonly time: number;
   readonly drum: Drum;
+  /** Quieter than the hits on the beat. */
+  readonly isSoft: boolean;
 }
 
-/** One bar each. */
+/**
+ * One bar each: x is a hit and o a soft hit. The hits that fall between the notes of the melody are
+ * soft in the fast patterns. If they were as loud as the others, the drums would seem to be out of
+ * time with the melody.
+ */
 const DRUM_PATTERNS = {
   silent: {},
   march: { kick: 'x.......x.......', snare: '....x.......x...', hiHat: 'x...x...x...x...' },
   rock: { kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hiHat: 'x.x.x.x.x.x.x.x.' },
   gallop: { kick: 'x.xxx.xxx.xxx.xx', snare: '....x.......x...', hiHat: 'x.x.x.x.x.x.x.x.' },
   polka: { kick: 'x...x...x...x...', snare: '..x...x...x...x.', hiHat: 'x.x.x.x.x.x.x.x.' },
+  fastPolka: {
+    kick: 'x.x.x.x.x.x.x.x.',
+    snare: '..x...x...x...x.',
+    hiHat: 'x.x.x.x.x.x.x.x.',
+    crash: 'x.......x.......',
+  },
   thrash: { kick: 'x.x...x.x.x...x.', snare: '....x.......x...', hiHat: 'x.x.x.x.x.x.x.x.' },
-  doubleKick: { kick: 'xxxxxxxxxxxxxxxx', snare: '....x.......x...', hiHat: 'x...x...x...x...' },
-  blast: { kick: 'x.x.x.x.x.x.x.x.', snare: '.x.x.x.x.x.x.x.x', hiHat: 'x.x.x.x.x.x.x.x.' },
+  doubleKick: { kick: 'xoxoxoxoxoxoxoxo', snare: '....x.......x...', hiHat: 'x...x...x...x...' },
+  blast: { kick: 'xoxoxoxoxoxoxoxo', snare: 'x.x.x.x.x.x.x.x.', hiHat: 'x.x.x.x.x.x.x.x.' },
   half: { kick: 'x.....x...x.....', snare: '........x.......', crash: 'x...x...x...x...' },
   build: { kick: 'x...x...x...x...', snare: 'x.x.x.x.x.x.xxxx' },
   hits: { kick: 'x.......x.......', crash: 'x.......x.......' },
@@ -103,7 +115,7 @@ export function defineMetalSong({ title, composer, sections }: MetalSongNotation
   const [firstTempo] = tempoRange(sections[0]);
   addSteps(STEPS_PER_BAR, [firstTempo, firstTempo]);
   for (let step = 0; step < STEPS_PER_BAR; step += STEPS_PER_BEAT) {
-    drums.push({ time: stepTimes[step], drum: 'stick' });
+    drums.push({ time: stepTimes[step], drum: 'stick', isSoft: false });
   }
 
   sections.forEach((section, index) => {
@@ -143,12 +155,13 @@ export function defineMetalSong({ title, composer, sections }: MetalSongNotation
       }
     }
 
-    if (section.drums !== 'silent') drums.push({ time: timeAt(0), drum: 'crash' });
+    if (section.drums !== 'silent') drums.push({ time: timeAt(0), drum: 'crash', isSoft: false });
     for (const [drum, pattern] of Object.entries(DRUM_PATTERNS[section.drums])) {
       for (let step = 0; step < stepCount; step++) {
-        if (pattern[step % STEPS_PER_BAR] !== 'x') continue;
+        const mark = pattern[step % STEPS_PER_BAR];
+        if (mark === '.') continue;
         if (drum === 'crash' && step === 0) continue;
-        drums.push({ time: timeAt(step), drum: drum as Drum });
+        drums.push({ time: timeAt(step), drum: drum as Drum, isSoft: mark === 'o' });
       }
     }
   });
@@ -166,7 +179,10 @@ function timeOfStep(stepTimes: readonly number[], step: number): number {
 }
 
 /** Three thirds do not add up to exactly one on a computer. */
-const withoutRoundingError = (step: number) => Math.round(step * 1000) / 1000;
+const withoutRoundingError = (step: number) => {
+  const whole = Math.round(step);
+  return Math.abs(step - whole) < 1e-6 ? whole : step;
+};
 
 /** Position in the song in beats, for dancing. */
 export function beatAt({ stepTimes }: MetalSong, time: number): number {

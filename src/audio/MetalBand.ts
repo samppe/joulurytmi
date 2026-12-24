@@ -10,6 +10,7 @@ const LATE_LIMIT_SECONDS = 0.02;
 const RHYTHM_GUITAR_VOLUME = 0.17;
 const LEAD_GUITAR_VOLUME = 0.2;
 const GUITARS_AFTER_MISS = 0.2;
+const SOFT_HIT_VOLUME = 0.55;
 const OCTAVE = 12;
 
 interface Cue {
@@ -79,20 +80,20 @@ export class MetalBand {
       time,
       play: (at: number) => this.leadGuitar.playNote(at, midi, duration),
     }));
-    const drums = song.drums.map(({ time, drum }) => ({
+    const drums = song.drums.map(({ time, drum, isSoft }) => ({
       time,
-      play: (at: number) => this.hitDrum(drum, at),
+      play: (at: number) => this.hitDrum(drum, at, isSoft ? SOFT_HIT_VOLUME : 1),
     }));
     return [...riff, ...lead, ...drums].sort((a, b) => a.time - b.time);
   }
 
-  private hitDrum(drum: Drum, time: number) {
+  private hitDrum(drum: Drum, time: number, volume: number) {
     switch (drum) {
       case 'kick':
-        this.instruments.metalKick(time);
+        this.instruments.metalKick(time, volume);
         break;
       case 'snare':
-        this.instruments.snare(time, 1.1);
+        this.instruments.snare(time, 1.1 * volume);
         break;
       case 'hiHat':
         this.instruments.hiHat(time);

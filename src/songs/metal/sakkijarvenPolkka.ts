@@ -15,7 +15,10 @@ const triplet = (notes: string) =>
 const oompah = (root: string) => `${root.toLowerCase()}:2 ${root}:2 `.repeat(2);
 const accompaniment = (roots: string) => roots.split(' ').map(oompah).join('');
 
-/** Every line is two bars. The last notes of a part lead to the next one. */
+/**
+ * Every line is two bars. The last notes of a part lead to the next one. Triplets are used only where
+ * the drums leave room for them.
+ */
 const partA = `
   E5:2 ${triplet('B4 C5 B4')} A4:2 G4:2 ${triplet('G4 A4 G4')} F#4:2 F#4:2 ${triplet('F#4 G4 A4')}
   B4:2 ${triplet('A4 B4 A4')} G4:2 F#4:2 ${triplet('F#4 G4 F#4')} E4:2 E4:2 ${triplet('E4 G4 B4')}
@@ -34,13 +37,13 @@ const partC = `
   B4:2 B4:1 G4:1 E4:2 E4:1 G4:1 B4:2 B4:1 G4:1 E4:2 E4:1 G4:1
   B4:2 B4:2 E5:3 D5:1 C5:1 D5:1 C5:1 B4:1 A4:2 A4:1 B4:1
   C5:2 C5:1 B4:1 A4:1 C5:1 B4:1 A4:1 B4:2 B4:1 G4:1 E4:2 E4:1 G4:1
-  B4:2 ${triplet('B4 A#4 B4')} C#5:2 D#5:2 E5:2 -:2 E5:2 B4:2`;
+  B4:2 A#4:1 B4:1 C#5:2 D#5:2 E5:2 -:2 E5:2 B4:2`;
 /** An octave higher than in the folk tune, as a guitar solo. */
 const partD = `
   E5:1 D#5:1 E5:1 F#5:1 G5:1 F#5:1 G5:1 G#5:1 A5:1 G#5:1 A5:1 B5:1 C6:1 B5:1 A5:1 C6:1
   B5:1 B4:1 D#5:1 F#5:1 B5:1 A5:1 G5:1 F#5:1 E5:1 D#5:1 E5:1 F#5:1 G5:1 F#5:1 G5:1 G#5:1
   E5:1 D#5:1 E5:1 F#5:1 G5:1 F#5:1 G5:1 G#5:1 A5:1 G#5:1 A5:1 B5:1 C6:1 B5:1 A5:1 C6:1
-  B5:1 B4:1 D#5:1 F#5:1 B5:1 A5:1 G5:1 F#5:1 E5:2 -:2 E5:2 ${triplet('E4 G4 B4')}`;
+  B5:1 B4:1 D#5:1 F#5:1 B5:1 A5:1 G5:1 F#5:1 E5:2 -:2 E5:2 G4:1 B4:1`;
 
 const chordsA = 'E2 A2 B2 E2 E2 A2 B2 E2';
 const chordsB = 'E2 B2 B2 E2 E2 B2 B2 E2';
@@ -109,7 +112,8 @@ export const sakkijarvenPolkka = defineMetalSong({
     {
       bars: 8,
       tempo: [156, 176],
-      drums: 'blast',
+      // Even hits only, because the triplets of the melody clash with a steady double kick.
+      drums: 'fastPolka',
       riff: accompaniment(chordsA),
       lead: partA,
       buttons: buttonsA,

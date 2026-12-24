@@ -24,14 +24,18 @@ export class Instruments {
   }
 
   /** Short and clicky, so that fast double kicks stay clear also on a phone. */
-  metalKick(time: number) {
-    const output = this.engine.envelope(time, { peak: 0.6, duration: 0.14, attack: 0.001 });
+  metalKick(time: number, volume = 1) {
+    const output = this.engine.envelope(time, {
+      peak: 0.6 * volume,
+      duration: 0.14,
+      attack: 0.001,
+    });
     const { frequency } = this.engine.oscillator(time, 'sine', 190, 0.14, output);
     frequency.exponentialRampToValueAtTime(48, time + 0.06);
     this.engine.noise(
       time,
       { type: 'bandpass', frequency: 3600, q: 1.2 },
-      { peak: 0.35, duration: 0.022, attack: 0.001 },
+      { peak: 0.35 * volume, duration: 0.022, attack: 0.001 },
     );
   }
 
