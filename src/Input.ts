@@ -23,6 +23,8 @@ export interface InputActions {
    */
   onConfirm(position?: Point): void;
   onTogglePause(): void;
+  /** Does the same as the button that leads to the song menu. */
+  onMenuKey(): void;
   /** Moves up (-1) or down (1) in a list. */
   onMove(change: number): void;
 }
@@ -38,11 +40,12 @@ const MOVE_KEYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
 const STRUM_KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down' };
 const CHORD_KEYS: Record<string, ChordButton> = { KeyD: 'first', KeyF: 'second' };
 const PAUSE_KEYS = ['Escape', 'KeyP'];
+const MENU_KEY = 'KeyB';
 const LONGEST_BELIEVABLE_DELAY_MS = 150;
 
 export function listenForInput(actions: InputActions) {
   const { onTap, onDrag, onRelease, onLaneKey, onStrumKey, onChordKey } = actions;
-  const { onConfirm, onTogglePause, onMove } = actions;
+  const { onConfirm, onTogglePause, onMenuKey, onMove } = actions;
   addEventListener('pointerdown', (event) => {
     if (event.button === 0) onTap(timestampOf(event), positionOf(event), event.pointerId);
   });
@@ -63,6 +66,7 @@ export function listenForInput(actions: InputActions) {
     if (event.code in MOVE_KEYS) onMove(MOVE_KEYS[event.code]);
     if (event.repeat) return;
     if (PAUSE_KEYS.includes(event.code)) onTogglePause();
+    if (event.code === MENU_KEY) onMenuKey();
     if (event.code in STRUM_KEYS) onStrumKey(timestampOf(event), STRUM_KEYS[event.code]);
     if (event.code in CHORD_KEYS) onChordKey(timestampOf(event), CHORD_KEYS[event.code], true);
     if (event.code in LANE_KEYS) onLaneKey(timestampOf(event), LANE_KEYS[event.code]);

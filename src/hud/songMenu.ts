@@ -6,7 +6,7 @@ import { COLORS } from './colors.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
 import { drawDitheredVeil } from './screens.ts';
 import { drawStars } from './stars.ts';
-import { CHAPTER_NAMES, TEXTS } from './texts.ts';
+import { CHAPTER_NAMES, TEXTS, type ControlTexts } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
 
@@ -86,9 +86,14 @@ export function menuItemAt(point: Point, menu: MenuView, layout: ScreenLayout): 
   return row >= 0 ? { type: 'song', index: firstIndex + row } : null;
 }
 
-export function drawSongMenu(context: Context, layout: ScreenLayout, menu: MenuView) {
+export function drawSongMenu(
+  context: Context,
+  layout: ScreenLayout,
+  menu: MenuView,
+  controls: ControlTexts,
+) {
   drawDitheredVeil(context);
-  drawCenteredText(context, TEXTS.chooseSong, layout.safeTop + 10, 2, COLORS.yellow);
+  drawCenteredText(context, controls.chooseSong, layout.safeTop + 10, 2, COLORS.yellow);
   const pages = pagesOf(menu);
   const page = openPage(pages, menu);
   pages.forEach((tab, index) => {

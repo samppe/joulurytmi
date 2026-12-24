@@ -12,6 +12,9 @@ the screen when an arrow reaches the strings, and hold a chord button with your 
 keyboard, strum with the up and down arrows and hold the chords with D and F. This chapter has one
 song so far.
 
+The instructions on the screen fit the device. They change as soon as the player touches the screen or
+presses a key. On a keyboard, Space starts and taps, Esc pauses and B goes from a pause to the songs.
+
 Winning a song opens the next one in the song menu. The game remembers the best score of every song
 and rates it with up to three stars.
 
@@ -55,6 +58,8 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 - **`Game.ts`** moves between the title, the song menu, the songs, the results, the transformations
   and the ending, and passes the events on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
+- **`InputDevice.ts`** finds out whether the player uses touch or a keyboard. The instructions for both
+  are in `CONTROLS` in `hud/texts.ts`.
 - **`StrumHands.ts`** turns the movements of two thumbs into strums and chords.
 - **`song/`** explains how songs are written and laid out in time. **`songs/`** holds the songs.
 - **`songs/catalog.ts`** has the program of the whole show in order: the songs of each chapter and

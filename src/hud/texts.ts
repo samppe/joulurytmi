@@ -1,19 +1,15 @@
 /** Every text the player sees, except the lyrics, which belong to the songs. */
+import type { InputDevice } from '../InputDevice.ts';
 import type { Accuracy, PhraseRating } from '../rules/types.ts';
 import type { Chapter } from '../songs/catalog.ts';
 import type { Transformation } from '../story/transformation.ts';
 
 export const TEXTS = {
   title: ['JOULU', 'RYTMI'],
-  instructions: ['KUUNTELE PUKKIA,', 'TOISTA RYTMI NAPAUTTAMALLA!'],
-  chooseSong: 'VALITSE BIISI',
-  songMenu: 'BIISIT',
   lockedSong: '???',
-  tapToStart: 'NAPAUTA RUUTUA',
   introInstructions: ['KUUNTELE PUKKIA,', 'SITTEN SINÄ!'],
   yourTurn: 'SINÄ!',
   paused: 'TAUKO',
-  tapToContinue: 'NAPAUTA JATKAAKSESI',
   perfectWin: 'TÄYDELLINEN JOULU!',
   win: 'JOULU PELASTETTU!',
   loss: 'KUUSI JÄI PIMEÄKSI',
@@ -28,17 +24,6 @@ export const TEXTS = {
   tryAgain: 'YRITÄ UUDESTAAN',
   strayTap: 'OHI!',
   wrongChord: 'SOINTU!',
-  strumTutorial: [
-    'RÄMPYTÄ MISSÄ VAIN!',
-    'SORMI SAA LIUKUA KOKO RUUDULLA',
-    'JUURI KUN NUOLI ON KIELILLÄ',
-  ],
-  strumHints: {
-    down: ['PYYHKÄISE ALAS', 'MISSÄ VAIN RUUDULLA'],
-    up: ['MYÖS YLÖS!', 'SEURAA NUOLIA'],
-    chord: ['PIDÄ SOINTUA', 'VASEMMALLA PEUKALOLLA'],
-  },
-
   round: (round: number) => `KIERROS ${round}`,
   songOfChapter: (chapter: Chapter, number: number, count: number) =>
     `${CHAPTER_NAMES[chapter]} ${number}/${count}`,
@@ -79,10 +64,74 @@ export const BAND_RESULTS: Record<
   },
 };
 
-/** What is different from now on. */
-export const NEW_INSTRUCTIONS: Record<Transformation['name'], readonly [string, string]> = {
-  blackMetal: ['KAKSI NAPPIA!', 'PAINA, KUN NUOTTI OSUU NAPPIIN'],
-  midsummer: ['PYYHKÄISE KIELIÄ!', 'NUOLEN SUUNTAAN, KUN SE OSUU KIELIIN'],
+/** The instructions depend on how the game is played. */
+export interface ControlTexts {
+  readonly instructions: readonly [string, string];
+  /** More details in the beginning of the first songs. */
+  readonly introDetails: readonly string[];
+  /** What to do next, such as going to the next song. */
+  readonly prompt: (action: string) => string;
+  readonly start: string;
+  readonly continue: string;
+  readonly chooseSong: string;
+  readonly songMenu: string;
+  /** What is different after a transformation. */
+  readonly newInstructions: Record<Transformation['name'], readonly [string, string]>;
+  readonly strumTutorial: readonly [string, string, string];
+  readonly strumHints: Record<'down' | 'up' | 'chord', readonly [string, string]>;
+  /** Shown on the buttons of the songs. */
+  readonly keys: { left: string; right: string; first: string; second: string } | null;
+}
+
+export const CONTROLS: Record<InputDevice, ControlTexts> = {
+  touch: {
+    instructions: ['KUUNTELE PUKKIA,', 'TOISTA RYTMI NAPAUTTAMALLA!'],
+    introDetails: [],
+    prompt: (action) => action,
+    start: 'NAPAUTA RUUTUA',
+    continue: 'NAPAUTA JATKAAKSESI',
+    chooseSong: 'VALITSE BIISI',
+    songMenu: 'BIISIT',
+    newInstructions: {
+      blackMetal: ['KAKSI NAPPIA!', 'PAINA, KUN NUOTTI OSUU NAPPIIN'],
+      midsummer: ['PYYHKÄISE KIELIÄ!', 'NUOLEN SUUNTAAN, KUN SE OSUU KIELIIN'],
+    },
+    strumTutorial: [
+      'RÄMPYTÄ MISSÄ VAIN!',
+      'SORMI SAA LIUKUA KOKO RUUDULLA',
+      'JUURI KUN NUOLI ON KIELILLÄ',
+    ],
+    strumHints: {
+      down: ['PYYHKÄISE ALAS', 'MISSÄ VAIN RUUDULLA'],
+      up: ['MYÖS YLÖS!', 'SEURAA NUOLIA'],
+      chord: ['PIDÄ SOINTUA', 'VASEMMALLA PEUKALOLLA'],
+    },
+    keys: null,
+  },
+  keyboard: {
+    instructions: ['KUUNTELE PUKKIA, TOISTA RYTMI', 'VÄLILYÖNNILLÄ, ENTERILLÄ TAI HIIRELLÄ'],
+    introDetails: ['VÄLILYÖNTI, ENTER TAI HIIRI', 'TAUKO: ESC'],
+    prompt: (action) => `VÄLILYÖNTI: ${action}`,
+    start: 'PAINA VÄLILYÖNTIÄ',
+    continue: 'JATKA VÄLILYÖNNILLÄ',
+    chooseSong: 'VALITSE BIISI NUOLILLA',
+    songMenu: 'BIISIT: B',
+    newInstructions: {
+      blackMetal: ['KAKSI NÄPPÄINTÄ!', 'NUOLET ← JA → TAI KIRJAIMET F JA J'],
+      midsummer: ['RÄMPYTÄ NUOLILLA!', '↓ JA ↑, KUN NUOLI OSUU KIELIIN'],
+    },
+    strumTutorial: [
+      'RÄMPYTÄ NUOLILLA!',
+      'PAINA ↓ TAI ↑ NUOLEN SUUNTAAN',
+      'JUURI KUN NUOLI ON KIELILLÄ',
+    ],
+    strumHints: {
+      down: ['PAINA ↓', 'KUN NUOLI ON KIELILLÄ'],
+      up: ['MYÖS ↑', 'SEURAA NUOLIA'],
+      chord: ['PIDÄ SOINTUA', 'NÄPPÄIMELLÄ D TAI F'],
+    },
+    keys: { left: '←', right: '→', first: 'D', second: 'F' },
+  },
 };
 
 export const ACCURACY_TEXTS: Record<Accuracy, string> = {

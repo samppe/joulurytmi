@@ -5,7 +5,7 @@ import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
 import { drawCenteredText } from './PixelFont.ts';
 import { isBlinkVisible } from './screens.ts';
-import { NEW_INSTRUCTIONS, TEXTS } from './texts.ts';
+import type { ControlTexts } from './texts.ts';
 
 const ACCENTS: Record<Transformation['name'], string> = {
   blackMetal: '#bfe6ff',
@@ -19,6 +19,7 @@ export function drawTransformation(
   view: GameView,
   transformation: Transformation,
   logo: HTMLImageElement,
+  controls: ControlTexts,
 ) {
   const { width, height, safeTop, safeBottom, isPortrait } = layout;
   const { name, logoAt, finaleAt } = transformation;
@@ -40,11 +41,11 @@ export function drawTransformation(
 
   if (time >= finaleAt) {
     const y = height - safeBottom - (isPortrait ? 96 : 60);
-    const [headline, details] = NEW_INSTRUCTIONS[name];
+    const [headline, details] = controls.newInstructions[name];
     drawCenteredText(context, headline, y, 2, COLORS.white);
     drawCenteredText(context, details, y + 20, 1, accent);
     if (isBlinkVisible(view.seconds)) {
-      drawCenteredText(context, TEXTS.tapToStart, y + 40, 2, accent);
+      drawCenteredText(context, controls.start, y + 40, 2, accent);
     }
   }
 }

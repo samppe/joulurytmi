@@ -1,15 +1,16 @@
 /**
  * The animated instructions before the first strummed song. A hand swipes in different parts of the
- * screen exactly when an arrow reaches the strings: the time matters, the place does not.
+ * screen exactly when an arrow reaches the strings: the time matters, the place does not. Those who
+ * play with a keyboard see two keys instead of the hand.
  */
 import { StrumRound } from '../rules/StrumRound.ts';
 import { defineStrumSong, type Direction } from '../song/StrumSong.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
-import { drawCenteredText } from './PixelFont.ts';
+import { drawCenteredText, drawText } from './PixelFont.ts';
 import { drawDitheredVeil, isBlinkVisible } from './screens.ts';
 import { StrumBoard } from './StrumBoard.ts';
-import { TEXTS } from './texts.ts';
+import type { ControlTexts } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
 
@@ -61,6 +62,8 @@ const HAND = [
 ];
 const HAND_PIXEL = 2;
 const FINGERTIP_COLUMN = 5;
+const KEY = { size: 30, gap: 6, depth: 4, pressSeconds: 0.25 };
+const KEY_LABELS = { up: '↑', down: '↓' };
 
 export class StrumTutorial {
   private readonly context: Context;
@@ -78,22 +81,47 @@ export class StrumTutorial {
     this.board.showStrum(direction, seconds);
   }
 
-  draw(layout: ScreenLayout, seconds: number, canContinue: boolean) {
+  draw(layout: ScreenLayout, seconds: number, canContinue: boolean, controls: ControlTexts) {
     const { context } = this;
     const time = this.advance(seconds);
     drawDitheredVeil(context);
-    this.board.draw(layout, { round: this.round, time }, seconds);
+    this.board.draw(layout, { round: this.round, time }, seconds, controls);
     this.board.drawFrame(layout, seconds);
 
     const y = layout.safeTop + (layout.isPortrait ? 34 : 12);
-    const [headline, movement, timing] = TEXTS.strumTutorial;
+    const [headline, movement, timing] = controls.strumTutorial;
     drawCenteredText(context, headline, y, 2, COLORS.white);
     drawCenteredText(context, movement, y + 21, 1, COLORS.paper);
     drawCenteredText(context, timing, y + 34, 1, COLORS.yellow);
     if (canContinue && isBlinkVisible(seconds)) {
-      drawCenteredText(context, TEXTS.tapToStart, y + 50, 2, COLORS.yellow);
+      drawCenteredText(context, controls.start, y + 50, 2, COLORS.yellow);
     }
-    this.drawHand(layout, time);
+    if (controls.keys) this.drawArrowKeys(layout, time);
+    else this.drawHand(layout, time);
+  }
+
+  /** The keys are on top of each other like on a keyboard, and go down with the arrows. */
+  private drawArrowKeys({ width, height, isPortrait }: ScreenLayout, time: number) {
+    const { context } = this;
+    const { size, gap, depth, pressSeconds } = KEY;
+    const left = Math.round(width * (isPortrait ? 0.5 : 0.84) - size / 2);
+    const middle = Math.round(height * (isPortrait ? 0.45 : 0.55));
+    for (const direction of ['up', 'down'] as const) {
+      const isPressed = DEMO_SONG.strums.some(
+        (strum) =>
+          strum.direction === direction && time >= strum.time && time < strum.time + pressSeconds,
+      );
+      const top = direction === 'up' ? middle - size - gap / 2 : middle + gap / 2;
+      const capTop = top + (isPressed ? depth : 0);
+      context.fillStyle = COLORS.outline;
+      context.fillRect(left - 2, capTop - 2, size + 4, top + size + 2 - (capTop - 2));
+      context.fillStyle = '#8c88a8';
+      context.fillRect(left, capTop, size, top + size - capTop);
+      context.fillStyle = isPressed ? TRAIL_COLORS[direction] : '#fff4e0';
+      context.fillRect(left, capTop, size, size - depth);
+      const label = { scale: 2, align: 'center' } as const;
+      drawText(context, KEY_LABELS[direction], left + size / 2, capTop + 6, label);
+    }
   }
 
   /** Plays the demonstration in a loop. Returns the time in its song. */

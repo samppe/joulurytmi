@@ -7,6 +7,8 @@ import type { ChordButton, ChordHold, Direction } from '../song/StrumSong.ts';
 import { strumAreasOf } from '../strumAreas.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
+import { drawText } from './PixelFont.ts';
+import type { ControlTexts } from './texts.ts';
 import {
   FAR_SCALE,
   PASSED_SECONDS,
@@ -60,7 +62,12 @@ export class StrumBoard {
     this.hitAt = seconds;
   }
 
-  draw(layout: ScreenLayout, { round, time }: Pick<StrumView, 'round' | 'time'>, seconds: number) {
+  draw(
+    layout: ScreenLayout,
+    { round, time }: Pick<StrumView, 'round' | 'time'>,
+    seconds: number,
+    { keys }: ControlTexts,
+  ) {
     const { context } = this;
     const perspective = perspectiveOf(layout);
     const areas = strumAreasOf(layout.width);
@@ -74,7 +81,7 @@ export class StrumBoard {
     }
     for (const chord of CHORD_NAMES) {
       const x = perspective.centerX + areas[chord];
-      this.drawButton(x, perspective.targetY, chord, round.heldChord === chord);
+      this.drawButton(x, perspective.targetY, chord, round.heldChord === chord, keys?.[chord]);
     }
     this.drawStrings(perspective, areas.strings, seconds);
 
@@ -130,7 +137,13 @@ export class StrumBoard {
     }
   }
 
-  private drawButton(x: number, targetY: number, chord: ChordButton, isHeld: boolean) {
+  private drawButton(
+    x: number,
+    targetY: number,
+    chord: ChordButton,
+    isHeld: boolean,
+    key?: string,
+  ) {
     const { context } = this;
     const { color, dark, light } = CHORDS[chord];
     const { radiusX, radiusY } = BUTTON;
@@ -139,6 +152,7 @@ export class StrumBoard {
     drawEllipse(context, x, y, radiusX + 2, radiusY + 2, COLORS.outline);
     drawEllipse(context, x, y, radiusX, radiusY, color);
     drawEllipse(context, x, y, radiusX - 6, radiusY - 4, isHeld ? light : dark);
+    if (key) drawText(context, key, x, y - 6, { scale: 2, align: 'center' });
   }
 
   private drawStrings({ centerX, targetY }: Perspective, laneX: number, seconds: number) {

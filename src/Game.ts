@@ -262,6 +262,10 @@ export class Game {
     this.selectedIndex = Math.min(last, Math.max(0, this.selectedIndex + change));
   }
 
+  returnToMenu() {
+    if (this.isMenuButtonShown) this.showMenu();
+  }
+
   togglePause() {
     if (this.state === 'menu') this.state = 'title';
     else if (this.state === 'tutorial') this.showMenu();
@@ -320,9 +324,12 @@ export class Game {
   }
 
   /** The button is shown during a pause and after a song. */
+  private get isMenuButtonShown(): boolean {
+    return this.state === 'paused' || (this.state === 'result' && this.view.canContinue);
+  }
+
   private isMenuButtonAt(position?: Point): boolean {
-    const isShown = this.state === 'paused' || (this.state === 'result' && this.view.canContinue);
-    if (!position || !isShown) return false;
+    if (!position || !this.isMenuButtonShown) return false;
     return isOnMenuButton(this.viewport.toPixels(position), this.viewport.layout);
   }
 

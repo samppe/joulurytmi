@@ -144,6 +144,16 @@ async function assertContinues() {
   assert.ok(advanced > 0.6 * stepsPerSecond && advanced < 1.1 * stepsPerSecond, `${advanced}`);
 }
 
+test('a key leads from a pause to the menu, but does nothing during a song', async () => {
+  await confirm();
+  play(5);
+  game.returnToMenu();
+  assert.equal(game.view.state, 'playing');
+  game.pause();
+  game.returnToMenu();
+  assert.equal(game.view.state, 'menu');
+});
+
 test('continues after a pause', async () => {
   await confirm();
   play(12);

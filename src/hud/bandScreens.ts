@@ -2,11 +2,11 @@
 import type { BandView, GameView, ResultView, StrumView } from '../GameView.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
-import { drawMenuButton } from './MenuButton.ts';
+import { drawMenuButton, drawPromptBesideButton } from './MenuButton.ts';
 import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText, textWidth } from './PixelFont.ts';
 import { drawCenteredStars, isBlinkVisible } from './screens.ts';
-import { BAND_RESULTS, TEXTS } from './texts.ts';
+import { BAND_RESULTS, TEXTS, type ControlTexts } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
 
@@ -80,6 +80,7 @@ export function drawBandResult(
   view: GameView,
   { round, chapter, songNumber, songCount }: BandView,
   { stars, highScore, isNewRecord }: ResultView,
+  controls: ControlTexts,
 ) {
   const { height, safeTop, safeBottom, isPortrait } = layout;
   const isPerfect = round.hits === round.notes.length;
@@ -99,10 +100,11 @@ export function drawBandResult(
   const recordText = isNewRecord ? TEXTS.newRecord : TEXTS.record(highScore);
   drawCenteredText(context, recordText, y + 36, 1, COLORS.green);
 
-  if (view.canContinue) drawMenuButton(context, layout);
+  if (view.canContinue) drawMenuButton(context, layout, controls);
   if (view.canContinue && isBlinkVisible(view.seconds)) {
     const nextText = isLast ? TEXTS.continue : TEXTS.nextSong;
-    drawCenteredText(context, round.won ? nextText : TEXTS.tryAgain, y + 58, 2, COLORS.yellow);
+    const prompt = controls.prompt(round.won ? nextText : TEXTS.tryAgain);
+    drawPromptBesideButton(context, layout, prompt, y + 58);
   }
 }
 
@@ -110,7 +112,12 @@ const HINT_LEAD_SECONDS = 2.5;
 const HINT_SECONDS = 5;
 
 /** Tells about every new way to play just before it is needed for the first time. */
-export function drawStrumHint(context: Context, layout: ScreenLayout, view: StrumView) {
+export function drawStrumHint(
+  context: Context,
+  layout: ScreenLayout,
+  view: StrumView,
+  controls: ControlTexts,
+) {
   const { strums, holds } = view.round.song;
   const firstTimes = {
     down: strums[0].time,
@@ -121,7 +128,7 @@ export function drawStrumHint(context: Context, layout: ScreenLayout, view: Stru
   for (const hint of ['down', 'up', 'chord'] as const) {
     const start = Math.max(TITLE_SECONDS, (firstTimes[hint] ?? Infinity) - HINT_LEAD_SECONDS);
     if (view.time < start || view.time > start + HINT_SECONDS) continue;
-    const [headline, details] = TEXTS.strumHints[hint];
+    const [headline, details] = controls.strumHints[hint];
     drawCenteredText(context, headline, y, 2, COLORS.white);
     drawCenteredText(context, details, y + 20, 1, ACCENTS[view.chapter]);
   }

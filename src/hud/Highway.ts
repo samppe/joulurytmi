@@ -6,6 +6,8 @@ import type { MetalView } from '../GameView.ts';
 import type { Lane } from '../song/MetalSong.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
+import { drawText } from './PixelFont.ts';
+import type { ControlTexts } from './texts.ts';
 import {
   PASSED_SECONDS,
   STEEL,
@@ -66,7 +68,7 @@ export class Highway {
     this.lanes[lane].missedAt = seconds;
   }
 
-  draw(layout: ScreenLayout, { round, time }: MetalView, seconds: number) {
+  draw(layout: ScreenLayout, { round, time }: MetalView, seconds: number, { keys }: ControlTexts) {
     const { context } = this;
     const laneDistance = Math.min(layout.width * 0.27, 90);
     const geometry = { ...perspectiveOf(layout), laneDistance };
@@ -78,7 +80,7 @@ export class Highway {
       }
     });
     drawBeats(context, geometry, laneDistance + BUTTON.radiusX, round.song.stepTimes, time);
-    for (const lane of LANE_NAMES) this.drawButton(geometry, lane, seconds);
+    for (const lane of LANE_NAMES) this.drawButton(geometry, lane, seconds, keys?.[lane]);
     // The nearest notes are drawn last, on top of the others.
     for (let i = round.notes.length - 1; i >= 0; i--) {
       const note = round.notes[i];
@@ -89,7 +91,12 @@ export class Highway {
     }
   }
 
-  private drawButton({ centerX, targetY, laneDistance }: Geometry, lane: Lane, seconds: number) {
+  private drawButton(
+    { centerX, targetY, laneDistance }: Geometry,
+    lane: Lane,
+    seconds: number,
+    key?: string,
+  ) {
     const { context } = this;
     const { side, color, dark, light } = LANES[lane];
     const { pressedAt, hitAt, missedAt } = this.lanes[lane];
@@ -102,6 +109,7 @@ export class Highway {
     drawEllipse(context, x, y, radiusX + 2, radiusY + 2, COLORS.outline);
     drawEllipse(context, x, y, radiusX, radiusY, isMissed ? STEEL : color);
     drawEllipse(context, x, y, radiusX - 6, radiusY - 4, isPressed ? light : dark);
+    if (key) drawText(context, key, x, y - 6, { scale: 2, align: 'center' });
 
     const hitProgress = (seconds - hitAt) / HIT_SECONDS;
     if (hitProgress < 1) drawSparks(context, x, targetY, radiusX, hitProgress, light);

@@ -1,5 +1,6 @@
 /** Everything drawn on top of the 3D scene. Chooses what to show based on the game's state. */
 import type { BandView, GameView, MetalView, StrumView } from '../GameView.ts';
+import type { InputDeviceDetector } from '../InputDevice.ts';
 import type { RhythmRound } from '../rules/RhythmRound.ts';
 import type { GameEvent } from '../rules/types.ts';
 import { INTRO_STEPS, STEPS_PER_PHRASE, endStep, phraseStart } from '../song/structure.ts';
@@ -27,7 +28,7 @@ import {
 import { drawSongMenu } from './songMenu.ts';
 import { StrumBoard } from './StrumBoard.ts';
 import { StrumTutorial } from './StrumTutorial.ts';
-import { ACCURACY_TEXTS, RATING_TEXTS, TEXTS } from './texts.ts';
+import { ACCURACY_TEXTS, CONTROLS, RATING_TEXTS, TEXTS } from './texts.ts';
 import { TIMELINE_BOTTOM, Timeline } from './Timeline.ts';
 import { drawTransformation } from './transformationScreen.ts';
 
@@ -42,6 +43,7 @@ const SMALLEST_SHOWN_COMBO = 5;
 
 export class Hud {
   private readonly context: CanvasRenderingContext2D;
+  private readonly inputDevice: InputDeviceDetector;
   private readonly timeline: Timeline;
   private readonly highway: Highway;
   private readonly strumBoard: StrumBoard;
@@ -50,7 +52,8 @@ export class Hud {
   private readonly logos: Record<Transformation['name'], HTMLImageElement>;
   private feedback: Feedback | null = null;
 
-  constructor(canvas: HTMLCanvasElement, sprites: Sprites) {
+  constructor(canvas: HTMLCanvasElement, sprites: Sprites, inputDevice: InputDeviceDetector) {
+    this.inputDevice = inputDevice;
     this.context = canvas.getContext('2d')!;
     this.timeline = new Timeline(this.context, sprites);
     this.highway = new Highway(this.context);
@@ -59,6 +62,10 @@ export class Hud {
     this.ornamentIcon = sprites.tree.ornament.image;
     const { blackMetal, midsummer } = sprites.logos;
     this.logos = { blackMetal: blackMetal.image, midsummer: midsummer.image };
+  }
+
+  private get controls() {
+    return CONTROLS[this.inputDevice.current];
   }
 
   clearFeedback() {
@@ -110,25 +117,25 @@ export class Hud {
     const { context } = this;
     context.clearRect(0, 0, layout.width, layout.height);
     if (view.state === 'loading') {
-      drawLoadingScreen(context, layout, view);
+      drawLoadingScreen(context, layout, view, this.controls);
       return;
     }
     if (view.state === 'tutorial') {
-      this.strumTutorial.draw(layout, view.seconds, view.canContinue);
+      this.strumTutorial.draw(layout, view.seconds, view.canContinue, this.controls);
       return;
     }
     if (view.menu) {
-      drawSongMenu(context, layout, view.menu);
+      drawSongMenu(context, layout, view.menu, this.controls);
       return;
     }
     if (view.ending) {
-      drawEndingScreen(context, layout, view, view.ending);
+      drawEndingScreen(context, layout, view, view.ending, this.controls);
       return;
     }
     if (view.transformation) {
       const logo = this.logos[view.transformation.name];
-      drawTransformation(context, layout, view, view.transformation, logo);
-      if (view.state === 'paused') drawPauseOverlay(context, layout);
+      drawTransformation(context, layout, view, view.transformation, logo, this.controls);
+      if (view.state === 'paused') drawPauseOverlay(context, layout, this.controls);
       return;
     }
     if (view.metal) {
@@ -140,26 +147,28 @@ export class Hud {
       return;
     }
     if (!view.round || view.state === 'title') {
-      drawTitleScreen(context, layout, view);
+      drawTitleScreen(context, layout, view, this.controls);
       return;
     }
     this.drawStatusBar(layout, view, view.round);
     if (view.result) {
-      drawResultScreen(context, layout, view, view.round, view.result);
+      drawResultScreen(context, layout, view, view.round, view.result, this.controls);
       return;
     }
     this.drawSong(layout, view, view.round);
-    if (view.state === 'paused') drawPauseOverlay(context, layout);
+    if (view.state === 'paused') drawPauseOverlay(context, layout, this.controls);
   }
 
   private drawMetal(layout: ScreenLayout, view: GameView, metal: MetalView) {
-    this.drawBandSong(layout, view, metal, () => this.highway.draw(layout, metal, view.seconds));
+    this.drawBandSong(layout, view, metal, () =>
+      this.highway.draw(layout, metal, view.seconds, this.controls),
+    );
   }
 
   private drawStrumming(layout: ScreenLayout, view: GameView, strum: StrumView) {
     this.drawBandSong(layout, view, strum, () => {
-      this.strumBoard.draw(layout, strum, view.seconds);
-      if (view.state !== 'paused') drawStrumHint(this.context, layout, strum);
+      this.strumBoard.draw(layout, strum, view.seconds, this.controls);
+      if (view.state !== 'paused') drawStrumHint(this.context, layout, strum, this.controls);
       this.drawFeedback(layout.safeTop + 104, view.seconds);
     });
   }
@@ -173,12 +182,12 @@ export class Hud {
     const { context } = this;
     drawBandStatus(context, layout, view, song);
     if (view.result) {
-      drawBandResult(context, layout, view, song, view.result);
+      drawBandResult(context, layout, view, song, view.result, this.controls);
       return;
     }
     drawNotes();
     drawSongTitle(context, layout, song);
-    if (view.state === 'paused') drawPauseOverlay(context, layout);
+    if (view.state === 'paused') drawPauseOverlay(context, layout, this.controls);
   }
 
   private drawStatusBar(layout: ScreenLayout, view: GameView, round: Readonly<RhythmRound>) {
@@ -209,7 +218,7 @@ export class Hud {
 
     if (step < INTRO_STEPS) {
       // During a pause the menu button is in the same place.
-      if (view.state !== 'paused') drawIntro(context, layout, step);
+      if (view.state !== 'paused') drawIntro(context, layout, step, this.controls);
     } else if (step < endStep(round.song)) {
       drawLyrics(context, layout, round, phraseIndex, stepInPhrase);
       if (stepInPhrase >= 13 && stepInPhrase < 17) {

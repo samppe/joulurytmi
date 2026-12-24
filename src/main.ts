@@ -2,6 +2,7 @@
 import { Game } from './Game.ts';
 import { Hud } from './hud/Hud.ts';
 import { listenForInput } from './Input.ts';
+import { detectInputDevice } from './InputDevice.ts';
 import { Progress } from './Progress.ts';
 import { loadSprites } from './sprites.ts';
 import { Stage } from './stage/Stage.ts';
@@ -16,7 +17,7 @@ async function main() {
 
   const sprites = await loadSprites();
   const stage = new Stage(stageCanvas, sprites);
-  const hud = new Hud(hudCanvas, sprites);
+  const hud = new Hud(hudCanvas, sprites, detectInputDevice());
   const viewport = new Viewport([stageCanvas, hudCanvas], safeAreaProbe);
   viewport.onResize(({ width, height }) => stage.resize(width, height));
 
@@ -35,6 +36,7 @@ async function main() {
     onLaneKey: (timestamp, lane) => game.press(timestamp, lane),
     onConfirm: (position) => game.confirm(position),
     onTogglePause: () => game.togglePause(),
+    onMenuKey: () => game.returnToMenu(),
     onMove: (change) => game.moveSelection(change),
   });
   document.addEventListener('visibilitychange', () => {
