@@ -1,4 +1,4 @@
-/** The snowy landscape around the characters. */
+/** The landscape around the characters: snow in the winter, a lake shore in the summer. */
 import * as THREE from 'three';
 import {
   createMaterial,
@@ -30,6 +30,14 @@ const SMALL_TREES = [
   [7, -14],
 ] as const;
 
+/** The lake begins behind the first trees, and a forest grows on the other side. */
+const LAKE = { nearZ: -7.2, farZ: -16.5, width: 80, nearY: 0.3, farY: 1.2 };
+/** This tree would hide the view to the lake. */
+const TREE_ON_SHORE = 0;
+const FAR_SHORE = { pixelsPerUnit: 15, copies: [-2, -1, 0, 1, 2] };
+const PIER = { x: -3, z: -8.6, width: 0.8, length: 3.2, aboveWater: 0.12 };
+const LANTERNS = { y: 4.5, z: -1.7, pixelsPerUnit: 34 };
+
 /** The snowman comes closer when it gets drums, because Santa would hide them. */
 const SNOWMAN = { alone: [-2.35, -1.7], drumming: [-2.3, -1.4] } as const;
 const SNOWMAN_PIXELS_PER_UNIT = 62;
@@ -48,7 +56,9 @@ export class Scenery {
   readonly object = new THREE.Group();
   private readonly sprites: Sprites;
   private readonly ground: GroundMesh;
-  private readonly rug: GroundMesh;
+  private readonly floor: GroundMesh;
+  private readonly lake = new THREE.Group();
+  private readonly lanterns: Paper;
   private readonly cabin: Paper;
   private readonly gifts: Paper[];
   private readonly drums: Record<Exclude<Look['drums'], 'none'>, Paper>;
@@ -60,10 +70,11 @@ export class Scenery {
 
   constructor(sprites: Sprites) {
     this.sprites = sprites;
-    const { landscape, props, drums } = sprites;
-    this.ground = createGround(landscape.snow);
-    this.rug = createRug(landscape.rug);
-    this.object.add(this.ground, this.rug);
+    const { christmasLandscape: landscape, props, drums } = sprites;
+    this.ground = createGround(landscape.ground);
+    this.floor = createFloor(landscape.floor);
+    this.object.add(this.ground, this.floor, this.lake);
+    this.fillLake(sprites);
 
     this.smallTrees = SMALL_TREES.map(([x, z], index) => {
       // Three different sizes.
@@ -84,6 +95,8 @@ export class Scenery {
       this.place(props.giftRed, 58, 1.55, 0, -0.8),
       this.place(props.giftPurple, 58, 2.15, 0, -1.1),
     ];
+    const { y, z, pixelsPerUnit } = LANTERNS;
+    this.lanterns = this.place(props.lanterns, pixelsPerUnit, 0, y, z);
     this.drums = {
       basic: this.place(drums.basic, 74, ...DRUMS_PLACE),
       cymbals: this.place(drums.cymbals, 74, ...DRUMS_PLACE),
@@ -95,12 +108,19 @@ export class Scenery {
   }
 
   wear(look: Look) {
-    const { landscape, metalLandscape, props } = this.sprites;
-    const { smallTree, cabin, rug, snow } = look.landscape === 'metal' ? metalLandscape : landscape;
-    for (const tree of this.smallTrees) showSprite(tree, smallTree);
-    showSprite(this.cabin, cabin);
-    showSprite(this.rug, rug);
-    showSprite(this.ground, snow);
+    const { sprites } = this;
+    const { props } = sprites;
+    const { smallTree, otherSmallTree } = sprites[`${look.forest}Landscape`];
+    this.smallTrees.forEach((tree, index) => {
+      showSprite(tree, index % 2 === 0 ? smallTree : otherSmallTree);
+      const isOnLand = tree.position.z > LAKE.nearZ && index !== TREE_ON_SHORE;
+      tree.visible = !look.hasLake || isOnLand;
+    });
+    showSprite(this.cabin, sprites[`${look.cabin}Landscape`].cabin);
+    showSprite(this.floor, sprites[`${look.floor}Landscape`].floor);
+    showSprite(this.ground, sprites[`${look.ground}Landscape`].ground);
+    this.lake.visible = look.hasLake;
+    this.lanterns.visible = look.hasLanterns;
 
     this.snowmanLook = look.snowman;
     const [x, z] = look.drums === 'none' ? SNOWMAN.alone : SNOWMAN.drumming;
@@ -111,6 +131,7 @@ export class Scenery {
     for (const stack of this.amplifierWall) stack.visible = hasWall;
     const [yellowGift, redGift, purpleGift] = this.gifts;
     showSprite(purpleGift, look.amplifiers === 'none' ? props.giftPurple : props.amplifier);
+    showSprite(redGift, look.floor === 'summer' ? props.crate : props.giftRed);
     // The yellow gift would be under the drums.
     yellowGift.visible = look.drums === 'none';
     redGift.visible = !hasWall;
@@ -131,6 +152,36 @@ export class Scenery {
     const mouth = bounce > 0.75 ? 'Open' : 'Closed';
     showSprite(this.snowman, this.sprites.snowman[`${this.snowmanLook}${mouth}`]);
     for (const drums of Object.values(this.drums)) drums.scale.y = 1 + bounce * 0.04;
+    this.lanterns.rotation.z = swayAt(beat / 2) * 0.015;
+  }
+
+  private fillLake({ props, summerLandscape }: Sprites) {
+    const { nearZ, farZ, width, nearY, farY } = LAKE;
+    const water = new THREE.PlaneGeometry(width, nearZ - farZ, 20, 3);
+    water.rotateX(-Math.PI / 2);
+    water.translate(0, 0, (nearZ + farZ) / 2);
+    // Level water would be only a thin line, so it is tilted towards the camera.
+    const vertices = water.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      vertices.setY(i, waterHeight(vertices.getZ(i)));
+    }
+    this.lake.add(new THREE.Mesh(water, createMaterial(props.water.texture, { repeat: [24, 3] })));
+
+    const pier = new THREE.PlaneGeometry(PIER.width, PIER.length, 1, 2);
+    pier.rotateX(-Math.PI / 2);
+    const planks = createMaterial(summerLandscape.floor.texture, { repeat: [1, 3] });
+    const pierMesh = new THREE.Mesh(pier, planks);
+    pierMesh.position.set(PIER.x, waterHeight(PIER.z) + PIER.aboveWater, PIER.z);
+    pierMesh.rotation.x = Math.atan2(farY - nearY, nearZ - farZ);
+    this.lake.add(pierMesh);
+
+    const { pixelsPerUnit, copies } = FAR_SHORE;
+    const copyWidth = props.farShore.width / pixelsPerUnit;
+    for (const copy of copies) {
+      const forest = createPaper(props.farShore, pixelsPerUnit);
+      forest.position.set(copy * copyWidth, farY, farZ);
+      this.lake.add(forest);
+    }
   }
 
   private place(sprite: Sprite, pixelsPerUnit: number, x: number, y: number, z: number): Paper {
@@ -141,10 +192,13 @@ export class Scenery {
   }
 }
 
+const waterHeight = (z: number) =>
+  LAKE.nearY + ((LAKE.nearZ - z) / (LAKE.nearZ - LAKE.farZ)) * (LAKE.farY - LAKE.nearY);
+
 const hillHeight = (x: number, z: number) =>
   Math.max(0, Math.hypot(x, z) - LEVEL_RADIUS) * HILL_SLOPE;
 
-function createGround(snow: Sprite): GroundMesh {
+function createGround(sprite: Sprite): GroundMesh {
   const geometry = new THREE.PlaneGeometry(64, 48, 24, 24);
   geometry.rotateX(-Math.PI / 2);
   const vertices = geometry.attributes.position;
@@ -157,15 +211,15 @@ function createGround(snow: Sprite): GroundMesh {
   }
   return new THREE.Mesh(
     geometry,
-    createMaterial(snow.texture, { repeat: [26, 20], spotlight: true }),
+    createMaterial(sprite.texture, { repeat: [26, 20], spotlight: true }),
   );
 }
 
-function createRug(sprite: Sprite): GroundMesh {
+function createFloor(sprite: Sprite): GroundMesh {
   // Few polygons on purpose: the texture warps more.
   const geometry = new THREE.PlaneGeometry(4.6, 2.2, 3, 2);
   geometry.rotateX(-Math.PI / 2);
-  const rug = new THREE.Mesh(geometry, createMaterial(sprite.texture, { repeat: [2, 1] }));
-  rug.position.set(0, 0.03, 0.35);
-  return rug;
+  const floor = new THREE.Mesh(geometry, createMaterial(sprite.texture, { repeat: [2, 1] }));
+  floor.position.set(0, 0.03, 0.35);
+  return floor;
 }

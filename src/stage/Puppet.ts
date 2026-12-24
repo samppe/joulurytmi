@@ -12,6 +12,8 @@ export interface Costume {
   readonly sprites: CharacterSprites;
   /** Replaces the microphone. */
   readonly instrument?: Sprite;
+  /** Held with both hands in front of the body, instead of like a guitar. */
+  readonly isAccordion?: boolean;
   readonly sunglasses?: Sprite;
   readonly bangsHead?: boolean;
 }
@@ -23,6 +25,9 @@ const SPIN_SECONDS = 0.45;
 const LONG_AGO = -9;
 /** Share of a spin after which the paper is seen from its edge, a good moment to change clothes. */
 const EDGE_ON = 0.33;
+
+/** The hands are this much below the shoulders, in pixels. */
+const ACCORDION_DROP = 38;
 
 /** Depth offsets keep the pieces in the right order without visible gaps. */
 const DEPTH = { freeArm: -0.03, legs: 0, body: 0.03, head: 0.06, instrument: 0.09, micArm: 0.12 };
@@ -79,7 +84,7 @@ export class Puppet {
   wear(costume: Costume) {
     this.costume = costume;
     this.nextCostume = null;
-    const { sprites, instrument, sunglasses } = costume;
+    const { sprites, instrument, isAccordion, sunglasses } = costume;
     showSprite(this.leftLeg, sprites.leg);
     showSprite(this.rightLeg, sprites.leg);
     showSprite(this.body, sprites.body);
@@ -90,7 +95,9 @@ export class Puppet {
 
     for (const accessory of this.accessories.splice(0)) accessory.removeFromParent();
     if (instrument) {
-      const [x, y] = this.rig.playing.place;
+      const [x, y] = isAccordion
+        ? [0, this.rig.joints.shoulder[1] - ACCORDION_DROP]
+        : this.rig.playing.place;
       this.accessories.push(attach(this.torso, instrument, x, y, DEPTH.instrument));
     }
     if (sunglasses) {
@@ -146,6 +153,10 @@ export class Puppet {
 
     this.leftLeg.rotation.z = -Math.max(0, sway) * 0.35 - accent * 0.3;
     this.rightLeg.rotation.z = Math.max(0, -sway) * 0.35 + accent * 0.3;
+    if (this.costume.isAccordion) {
+      this.playAccordion(beat, accent);
+      return;
+    }
     if (instrument) {
       this.playInstrument(beat, accent);
       return;
@@ -155,6 +166,15 @@ export class Puppet {
       : 0.35 + sway * 0.25;
     this.freeArm.rotation.z =
       mood === 'happy' ? 2.6 + Math.sin(seconds * 16) * 0.3 : 0.45 + bounce * 0.35 + accent * 1.5;
+  }
+
+  private playAccordion(beat: number, accent: number) {
+    const [accordion] = this.accessories;
+    const pull = swayAt(beat) * 0.5 + 0.5 + accent * 0.3;
+    accordion.scale.x = 0.9 + pull * 0.2;
+    accordion.rotation.z = swayAt(beat / 2) * 0.05;
+    this.micArm.rotation.z = -0.05 + pull * 0.2;
+    this.freeArm.rotation.z = 0.05 - pull * 0.2;
   }
 
   private playInstrument(beat: number, accent: number) {

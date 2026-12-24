@@ -7,6 +7,11 @@ After five songs the show turns into winter metal, and the game changes too: not
 lanes, and you press the left and right button with your thumbs. On a keyboard, use the arrow keys
 or F and J.
 
+After five metal songs the ice breaks and it is Midsummer. Now you strum: swipe across the strings
+with your right thumb in the direction of the arrow, and hold a chord button with the left one. On a
+keyboard, strum with the up and down arrows and hold the chords with D and F. This chapter has one
+song so far.
+
 Winning a song opens the next one in the song menu. The game remembers the best score of every song
 and rates it with up to three stars.
 
@@ -42,16 +47,20 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 - **`rules/RhythmRound.ts`** contains the rules. It is told the time and the taps, and it answers
   with a list of events. It does not know about sound, graphics or the browser.
 - **`rules/MetalRound.ts`** contains the rules of the two-button songs in the same way.
-- **`rules/stars.ts`** turns the result of either kind of song into stars.
+- **`rules/StrumRound.ts`** contains the rules of the strummed songs. What it shares with the
+  two-button songs is in `BandRound.ts`.
+- **`rules/stars.ts`** turns the result of any kind of song into stars.
 - **`Progress.ts`** remembers the best results in the browser's `localStorage`. They are stored by the
   title of the song, so changing a title loses its record.
-- **`Game.ts`** moves between the title, the song menu, the songs, the results and the finale, and
-  passes the events on. A lost song is played again.
+- **`Game.ts`** moves between the title, the song menu, the songs, the results, the transformations
+  and the ending, and passes the events on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
+- **`StrumHands.ts`** turns the movements of two thumbs into strums and chords.
 - **`song/`** explains how songs are written and laid out in time. **`songs/`** holds the songs.
-- **`story/`** describes how the show turns from Christmas into black metal: `looks.ts` tells what
-  everybody looks and sounds like during each song, and `transformation.ts` has the timing of the
-  scene after the last song.
+- **`songs/catalog.ts`** has the program of the whole show in order: the songs of each chapter and
+  the transformations between the chapters.
+- **`story/`** describes how the show changes: `looks.ts` tells what everybody looks and sounds like
+  during each song. `blackMetal.ts` and `midsummer.ts` have the timing of the transformations.
 - **`sprites.ts`** loads the images in `assets/`.
 
 Time in a song is measured in steps. A step is a sixteenth note, so a bar has 16 of them. Each
@@ -110,10 +119,34 @@ These songs are in `src/songs/metal/`. A song is a list of sections, each with i
   note and `-` a rest. `E2:2/3` is one note of a triplet. `lead` is the melody guitar.
 - `buttons` has one character per step: `L`, `R`, `B` for both, or a dot.
 - `riff`, `lead` and `buttons` repeat until the section ends. Their length must be full bars.
-- The drum patterns are in `src/song/MetalSong.ts`.
+- The drum patterns are in `src/song/BandSong.ts`.
 
 Add a new song to `src/songs/metal/index.ts` and its look to `METAL_SONG_LOOKS` in
 `src/story/looks.ts`. Open <http://localhost:8080/?song=7> to begin from the first of these songs.
+
+### Add or change a strummed song
+
+These songs are in `src/songs/summer/`. They have sections like the two-button songs, but other rows:
+
+```ts
+{
+  bars: 2,
+  tempo: 120,
+  drums: 'polka',
+  lead: 'D5:2 D5:2 D5:2 E5:2 F5:4 D5:4',
+  harmony: 'Dm Dm',
+  strums: 'D...D.U.D...D...',
+  chords: '1122',
+}
+```
+
+- `lead` is the accordion. `harmony` has one chord per two beats, for the bass and the guitar.
+- `strums` has one character per step: `D` for down, `U` for up, or a dot.
+- `chords` has one character per beat: `1` or `2` for the button to hold, or a dot for none. Leave
+  the row out to play without the chord buttons.
+
+Add a new song to `src/songs/summer/index.ts` and its look to `SUMMER_SONG_LOOKS` in
+`src/story/looks.ts`.
 
 ### Change the metal hints
 
@@ -121,8 +154,13 @@ Every song adds small hints of what is coming. They are listed in `src/story/loo
 song has a look for its beginning and another from the fifth phrase on. Hints stay for the following
 songs. To move a hint to another song, move its line.
 
-To see the scene after the last song, open <http://localhost:8080/?song=6>. Its music is in
-`src/audio/FinaleMusic.ts`.
+### Change the transformations
+
+Open <http://localhost:8080/?song=6> to see the one into black metal,
+<http://localhost:8080/?song=12> to see the one into Midsummer and
+<http://localhost:8080/?song=13> to play the song after it. The changes and their times are in
+`src/story/blackMetal.ts` and `src/story/midsummer.ts`, and the music is in
+`src/audio/blackMetalScore.ts` and `src/audio/midsummerScore.ts`.
 
 ### Edit the graphics
 
@@ -132,8 +170,8 @@ Edit the PNG files in `assets/` with any image editor and build again. Turn off 
 - Characters consist of separate pieces that the game moves at the joints. If you change the size of
   a piece or move its joint, update its pivot in `src/sprites.ts`. The pieces are joined together in
   `src/stage/characters.ts`.
-- `assets/metal/` has the black metal versions. They use the same pivots as the Christmas versions,
-  so keep the joints in the same places.
+- `assets/metal/` has the black metal versions and `assets/summer/` the Midsummer versions. They use
+  the same pivots as the Christmas versions, so keep the joints in the same places.
 - `ornament.png` and `star.png` are pale because the game colors them.
 - The sky, the snowfall, the confetti and the font are made in code.
 
@@ -145,6 +183,6 @@ The title screen shows the `version` in `package.json`. To raise it, run
 ### Change the difficulty
 
 Timing windows, points, the winning limit and the tempo are in `src/config.ts`. The starting tempo
-of each song is in the song's own file. `METAL` in `config.ts` has the settings of the two-button
-songs, such as how much energy a missed note takes. `STAR_RATIOS` tells what
+of each song is in the song's own file. `METAL` in `config.ts` has the settings of the band's
+songs, such as how much energy a missed note takes, and `STRUM` has the timing of the strummed ones. `STAR_RATIOS` tells what
 share of the notes each star needs.

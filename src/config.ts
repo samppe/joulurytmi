@@ -34,3 +34,12 @@ export const METAL = {
   /** Energy is between 0 and 1. The song ends if it runs out. */
   energy: { start: 0.6, perfect: 0.02, good: 0.012, missed: -0.035, stray: -0.02 },
 };
+
+/** The strummed songs. */
+export const STRUM = {
+  ...METAL,
+  /** A swipe is not as exact as a press. */
+  hitWindow: { perfect: 0.06, good: 0.13 },
+  /** The chord may be this much late or released this much early, in seconds. */
+  chordTolerance: 0.14,
+};

@@ -20,14 +20,18 @@ async function main() {
   const viewport = new Viewport([stageCanvas, hudCanvas], safeAreaProbe);
   viewport.onResize(({ width, height }) => stage.resize(width, height));
 
-  // For trying out songs: index.html?song=3 begins from the third one, and the number
-  // after the last song begins from the transformation. The two-button songs come after it.
+  // For trying things out: index.html?song=3 begins from the third act of the program in
+  // songs/catalog.ts, which counts the transformations too.
   // Otherwise the player chooses from the songs that are open.
   const songNumber = Math.floor(Number(new URLSearchParams(location.search).get('song')));
   const firstRound = songNumber >= 1 ? songNumber : undefined;
   const game = new Game(stage, hud, viewport, new Progress(), firstRound);
   listenForInput({
-    onTap: (timestamp, position) => game.tap(timestamp, position),
+    onTap: (timestamp, position, pointerId) => game.tap(timestamp, position, pointerId),
+    onDrag: (timestamp, position, pointerId) => game.drag(timestamp, position, pointerId),
+    onRelease: (timestamp, pointerId) => game.release(timestamp, pointerId),
+    onStrumKey: (timestamp, direction) => game.strum(timestamp, direction),
+    onChordKey: (timestamp, chord, isDown) => game.setChordKey(timestamp, chord, isDown),
     onLaneKey: (timestamp, lane) => game.press(timestamp, lane),
     onConfirm: (position) => game.confirm(position),
     onTogglePause: () => game.togglePause(),

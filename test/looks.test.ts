@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { songs } from '../src/songs/index.ts';
 import { metalSongs } from '../src/songs/metal/index.ts';
+import { summerSongs } from '../src/songs/summer/index.ts';
 import {
   MAIN_HINT_PHRASE,
   METAL,
   METAL_SONG_LOOKS,
   SONG_LOOKS,
+  SUMMER_SONG_LOOKS,
   lookDuring,
   type Look,
 } from '../src/story/looks.ts';
@@ -25,6 +27,7 @@ const GROWING = {
 test('every song has its own look', () => {
   assert.equal(SONG_LOOKS.length, songs.length);
   assert.equal(METAL_SONG_LOOKS.length, metalSongs.length);
+  assert.equal(SUMMER_SONG_LOOKS.length, summerSongs.length);
 });
 
 test('a hint never disappears', () => {

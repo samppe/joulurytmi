@@ -1,12 +1,12 @@
 /** The texts of each screen: title, intro, result and pause. */
-import type { GameView, ResultView } from '../GameView.ts';
+import type { EndingView, GameView, ResultView } from '../GameView.ts';
 import type { RhythmRound } from '../rules/RhythmRound.ts';
 import { INTRO_STEPS, STEPS_PER_BAR, STEPS_PER_BEAT } from '../song/structure.ts';
 import { COLORS } from './colors.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { drawCenteredText, drawText, letterWidth, textWidth } from './PixelFont.ts';
 import { drawMenuButton } from './MenuButton.ts';
-import { drawStars, starsWidth } from './stars.ts';
+import { STAR_SIZE, drawStar, drawStars, starsWidth } from './stars.ts';
 import { TEXTS } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
@@ -83,7 +83,7 @@ export function drawResultScreen(
   if (view.canContinue) drawMenuButton(context, layout);
   if (view.canContinue && isBlinkVisible(view.seconds)) {
     const promptY = height - safeBottom - (isPortrait ? 64 : 26);
-    const nextText = view.isLastSong ? TEXTS.afterLastSong : TEXTS.nextRound;
+    const nextText = view.isLastOfChapter ? TEXTS.continue : TEXTS.nextRound;
     drawCenteredText(context, won ? nextText : TEXTS.tryAgain, promptY, 2, COLORS.yellow);
   }
 }
@@ -99,6 +99,29 @@ export function drawPauseOverlay(context: Context, layout: ScreenLayout) {
   drawCenteredText(context, TEXTS.paused, y, 4, COLORS.paper);
   drawCenteredText(context, TEXTS.tapToContinue, y + 42, 1, COLORS.yellow);
   drawMenuButton(context, layout);
+}
+
+/** The last picture of the show, for now. */
+export function drawEndingScreen(
+  context: Context,
+  layout: ScreenLayout,
+  view: GameView,
+  { stars, maxStars }: EndingView,
+) {
+  const { width, height, safeTop, safeBottom, isPortrait } = layout;
+  const scale = isPortrait ? 4 : 3;
+  const y = safeTop + (isPortrait ? height * 0.08 : 14);
+  drawWavingText(context, TEXTS.end, y, scale, [COLORS.yellow, '#ff9060'], view.seconds);
+  drawCenteredText(context, TEXTS.toBeContinued, y + scale * 11, 1, COLORS.paper);
+
+  const bottom = height - safeBottom - (isPortrait ? 96 : 60);
+  const text = TEXTS.totalStars(stars, maxStars);
+  const left = Math.round((width - STAR_SIZE * 2 - 6 - textWidth(text, 2)) / 2);
+  drawStar(context, left, bottom - 2, 2);
+  drawText(context, text, left + STAR_SIZE * 2 + 6, bottom, { scale: 2, color: COLORS.yellow });
+  if (view.canContinue && isBlinkVisible(view.seconds)) {
+    drawCenteredText(context, TEXTS.backToTitle, bottom + 34, 2, COLORS.white);
+  }
 }
 
 function drawWavingText(

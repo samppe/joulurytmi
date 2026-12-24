@@ -1,9 +1,9 @@
 /**
- * How the show slowly turns from Christmas into black metal: what everybody looks and sounds like
- * during each song. This is only data. Move a hint to another song by moving its line.
+ * How the show turns from Christmas into black metal and then into midsummer: what everybody looks
+ * and sounds like during each song. This is only data. Move a hint to another song by moving its line.
  */
 
-export type Outfit = 'christmas' | 'metal';
+export type Outfit = 'christmas' | 'metal' | 'summer';
 
 export interface Sound {
   /** 0 is a light toy drum, 1 a heavy bass drum. */
@@ -17,26 +17,53 @@ export interface Sound {
   readonly doubleKick: boolean;
 }
 
+export type Sky =
+  | 'christmas'
+  | 'cold'
+  | 'metal'
+  | 'aurora'
+  | 'polarNight'
+  | 'frozenHell'
+  | 'party'
+  | 'stillness'
+  | 'dawn'
+  | 'thaw'
+  | 'midsummer'
+  | 'sunset';
+
 export interface Look {
   readonly santa: Outfit;
   readonly sunglasses: boolean;
-  readonly santaInstrument: 'microphone' | 'bass';
+  readonly santaInstrument: 'microphone' | 'bass' | 'accordion';
   readonly elf: Outfit;
   readonly elfInstrument: 'microphone' | 'guitar';
-  readonly snowman: 'christmas' | 'sticks' | 'spikes' | 'metal';
+  readonly snowman: 'christmas' | 'sticks' | 'spikes' | 'metal' | 'summer';
   readonly drums: 'none' | 'basic' | 'cymbals' | 'full';
-  readonly tree: 'gold' | 'chains' | 'paint' | 'metal';
+  readonly tree: 'gold' | 'chains' | 'paint' | 'metal' | 'bonfire';
   readonly amplifiers: 'none' | 'one' | 'wall';
-  readonly landscape: Outfit;
-  readonly sky: 'christmas' | 'cold' | 'metal' | 'aurora' | 'polarNight' | 'frozenHell' | 'party';
-  /** The two-button songs have no star or colorful confetti, and need room for the buttons. */
+  readonly ground: Outfit;
+  readonly forest: Outfit;
+  readonly cabin: Outfit;
+  /** What the characters stand on. */
+  readonly floor: Outfit;
+  readonly hasLake: boolean;
+  readonly hasLanterns: boolean;
+  readonly sky: Sky;
+  /** The band's songs have no star or colorful confetti, and need room for the buttons. */
   readonly isConcert: boolean;
-  /** The grand finale: the star shines again and every hit throws confetti. */
+  /** The star shines again and every hit throws confetti. */
   readonly isParty: boolean;
   /** The star flashes in icy blue once when the song ends. */
   readonly starGlint: boolean;
   readonly sound: Sound;
 }
+
+const landscape = (outfit: Outfit) => ({
+  ground: outfit,
+  forest: outfit,
+  cabin: outfit,
+  floor: outfit,
+});
 
 export const CHRISTMAS: Look = {
   santa: 'christmas',
@@ -48,7 +75,9 @@ export const CHRISTMAS: Look = {
   drums: 'none',
   tree: 'gold',
   amplifiers: 'none',
-  landscape: 'christmas',
+  ...landscape('christmas'),
+  hasLake: false,
+  hasLanterns: false,
   sky: 'christmas',
   isConcert: false,
   isParty: false,
@@ -71,7 +100,7 @@ interface SongLooks {
 /** The main hint of a song appears when this phrase begins. */
 export const MAIN_HINT_PHRASE = 4;
 
-const change = (look: Look, changes: Partial<Look>, sound: Partial<Sound> = {}): Look => ({
+export const change = (look: Look, changes: Partial<Look>, sound: Partial<Sound> = {}): Look => ({
   ...look,
   ...changes,
   sound: { ...look.sound, ...sound },
@@ -119,7 +148,7 @@ export const METAL: Look = change(
     drums: 'full',
     tree: 'metal',
     amplifiers: 'wall',
-    landscape: 'metal',
+    ...landscape('metal'),
     sky: 'metal',
   },
   { drumWeight: 1, bassDistortion: 1, rhythmGuitar: 1 },
@@ -135,6 +164,28 @@ export const METAL_SONG_LOOKS: readonly Look[] = [
   change(concert, { sky: 'frozenHell' }),
   change(concert, { sky: 'party', isParty: true }),
 ];
+
+/** The snow has melted and the band plays at a midsummer dance. */
+export const SUMMER: Look = change(concert, {
+  santa: 'summer',
+  santaInstrument: 'accordion',
+  elf: 'summer',
+  snowman: 'summer',
+  drums: 'cymbals',
+  tree: 'bonfire',
+  amplifiers: 'one',
+  ...landscape('summer'),
+  hasLake: true,
+  hasLanterns: true,
+  sky: 'midsummer',
+  isParty: true,
+});
+
+/** The looks of the strummed songs, in playing order. */
+export const SUMMER_SONG_LOOKS: readonly Look[] = [SUMMER];
+
+/** The last picture of the show. */
+export const ENDING: Look = change(SUMMER, { sky: 'sunset', isConcert: false });
 
 /**
  * @param songNumber 1 is the first song

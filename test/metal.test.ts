@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MetalRound } from '../src/rules/MetalRound.ts';
-import { beatAt, defineMetalSong, type SectionNotation } from '../src/song/MetalSong.ts';
+import { beatAt } from '../src/song/BandSong.ts';
+import { defineMetalSong, type SectionNotation } from '../src/song/MetalSong.ts';
 import { metalSongs } from '../src/songs/metal/index.ts';
+import { summerSongs } from '../src/songs/summer/index.ts';
 
 const section: SectionNotation = {
   bars: 2,
@@ -37,7 +39,7 @@ test('places buttons and guitars in time', () => {
 });
 
 test('drums never hit in the middle of a triplet, which would sound out of time', () => {
-  for (const { title, lead, drums, stepTimes } of metalSongs) {
+  for (const { title, lead, drums, stepTimes } of [...metalSongs, ...summerSongs]) {
     for (const { time } of lead) {
       const step = stepTimes.findLastIndex((stepTime) => stepTime <= time + 1e-6);
       if (time - stepTimes[step] < 0.001) continue;
@@ -116,13 +118,11 @@ for (const metalSong of metalSongs) {
       perfect.press(lane, time);
       assert.deepEqual(perfect.update(time), []);
     }
-    assert.deepEqual(perfect.update(metalSong.duration + 1), [
-      { type: 'metalFinished', won: true },
-    ]);
+    assert.deepEqual(perfect.update(metalSong.duration + 1), [{ type: 'songFinished', won: true }]);
     assert.equal(perfect.longestCombo, perfect.notes.length);
 
     const idle = new MetalRound(metalSong);
     const events = idle.update(metalSong.duration / 2);
-    assert.deepEqual(events.at(-1), { type: 'metalFinished', won: false });
+    assert.deepEqual(events.at(-1), { type: 'songFinished', won: false });
   });
 }

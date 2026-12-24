@@ -1,6 +1,17 @@
 /** The band. Every instrument is synthesized, there are no recordings. */
+import type { Drum } from '../song/BandSong.ts';
 import { midiToFrequency, type AudioEngine } from './AudioEngine.ts';
 import { Guitar } from './Guitar.ts';
+
+/** The pieces of breaking ice: delays in seconds and pitches. */
+const ICE_SPLINTERS = [
+  [0, 2600],
+  [0.05, 1700],
+  [0.11, 3400],
+  [0.24, 2100],
+  [0.42, 2900],
+  [0.7, 1500],
+] as const;
 
 export class Instruments {
   private readonly engine: AudioEngine;
@@ -49,6 +60,27 @@ export class Instruments {
     this.engine.oscillator(time, 'triangle', 190, 0.1, body);
   }
 
+  /** The drums of the band's songs. */
+  hitDrum(drum: Drum, time: number, volume: number) {
+    switch (drum) {
+      case 'kick':
+        this.metalKick(time, volume);
+        break;
+      case 'snare':
+        this.snare(time, 1.1 * volume);
+        break;
+      case 'hiHat':
+        this.hiHat(time);
+        break;
+      case 'crash':
+        this.crash(time, 0.2);
+        break;
+      case 'stick':
+        this.stickClick(time);
+        break;
+    }
+  }
+
   hiHat(time: number) {
     this.engine.noise(
       time,
@@ -77,6 +109,26 @@ export class Instruments {
       { type: 'bandpass', frequency, q: 3 },
       { peak: 0.5, duration, attack: duration * 0.45, reverb: true },
     );
+  }
+
+  /** A drop of water falls into a bucket. */
+  drip(time: number, midi: number) {
+    const frequency = midiToFrequency(midi);
+    const output = this.engine.envelope(time, { peak: 0.3, duration: 0.16, reverb: true });
+    const drop = this.engine.oscillator(time, 'sine', frequency * 0.7, 0.16, output).frequency;
+    drop.exponentialRampToValueAtTime(frequency * 1.4, time + 0.07);
+  }
+
+  /** A deep boom and splinters around it. */
+  iceCrack(time: number) {
+    this.kick(time, 1);
+    this.crash(time, 0.16);
+    const rumble = { peak: 0.6, duration: 1.3, attack: 0.01, reverb: true };
+    this.engine.noise(time, { type: 'lowpass', frequency: 240, q: 1 }, rumble);
+    for (const [delay, frequency] of ICE_SPLINTERS) {
+      const splinter = { peak: 0.5, duration: 0.06, attack: 0.001, reverb: true };
+      this.engine.noise(time + delay, { type: 'bandpass', frequency, q: 2 }, splinter);
+    }
   }
 
   /** One note of a distorted guitar. */

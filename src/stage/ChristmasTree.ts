@@ -1,4 +1,4 @@
-/** The dancing tree. Ornaments fly to it from the elf, and the star lights up after a win. */
+/** The dancing tree, and the bonfire that it becomes in the summer. Ornaments fly to it from the elf, and the star lights up after a win. */
 import * as THREE from 'three';
 import { createPaper, showSprite, type Paper } from '../ps1/materials.ts';
 import { ORNAMENT_PLACES, STAR_PLACE, type Sprites, type TreeSprites } from '../sprites.ts';
@@ -31,6 +31,8 @@ export class ChristmasTree {
   private faces: TreeSprites;
   private starColors = GOLD_STAR;
   private glintUntil = 0;
+  /** The star leaves the tree at the end of the winter. */
+  private starFlight = { progress: 0, target: new THREE.Vector3() };
   private readonly eyes = createEyes(EYES);
   private readonly tree: Paper;
   private readonly star: Paper;
@@ -73,6 +75,12 @@ export class ChristmasTree {
   /** The star flashes in icy blue once. */
   glint(seconds: number) {
     this.glintUntil = seconds + GLINT_SECONDS;
+  }
+
+  /** @param progress from the top of the tree (0) to the target (1), which is in the world */
+  flyStar(progress: number, target: THREE.Vector3) {
+    this.object.updateMatrixWorld();
+    this.starFlight = { progress, target: this.object.worldToLocal(target.clone()) };
   }
 
   setEyesGlowing(areGlowing: boolean) {
@@ -125,6 +133,14 @@ export class ChristmasTree {
     this.star.material.uniforms.uColor.value.set(color);
     this.star.scale.setScalar(this.isLit ? 1.5 + bounceAt(beat) * 0.25 : 1);
     this.star.rotation.y = this.isLit ? seconds * 3 : 0;
+
+    const { progress, target } = this.starFlight;
+    this.star.position.copy(this.toTreePosition(STAR_PLACE, 0.08));
+    if (progress === 0) return;
+    this.star.position.lerp(target, progress);
+    this.star.material.uniforms.uColor.value.set(GOLD_STAR.bright);
+    this.star.scale.setScalar(1 + Math.sin(progress * Math.PI) * 0.4);
+    this.star.rotation.y = progress * Math.PI * 4;
   }
 
   /** Converts a pixel of the tree image to a position on the tree. */

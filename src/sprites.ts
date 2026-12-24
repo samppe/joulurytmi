@@ -72,6 +72,32 @@ import metalCabin from '../assets/metal/cabin.png';
 import metalRug from '../assets/metal/rug.png';
 import metalSnow from '../assets/metal/snow.png';
 import metalLogo from '../assets/metal/logo.png';
+import summerSantaLeg from '../assets/summer/santa-leg.png';
+import summerSantaArm from '../assets/summer/santa-arm.png';
+import summerSantaBody from '../assets/summer/santa-body.png';
+import summerSantaHeadClosed from '../assets/summer/santa-head-closed.png';
+import summerSantaHeadOpen from '../assets/summer/santa-head-open.png';
+import summerAccordion from '../assets/summer/accordion.png';
+import summerElfLeg from '../assets/summer/elf-leg.png';
+import summerElfArm from '../assets/summer/elf-arm.png';
+import summerElfBody from '../assets/summer/elf-body.png';
+import summerElfHeadClosed from '../assets/summer/elf-head-closed.png';
+import summerElfHeadOpen from '../assets/summer/elf-head-open.png';
+import summerSnowmanClosed from '../assets/summer/snowman-closed.png';
+import summerSnowmanOpen from '../assets/summer/snowman-open.png';
+import summerBonfireSmile from '../assets/summer/bonfire-smile.png';
+import summerBonfireSing from '../assets/summer/bonfire-sing.png';
+import summerBonfireBlink from '../assets/summer/bonfire-blink.png';
+import summerSpruce from '../assets/summer/spruce.png';
+import summerBirch from '../assets/summer/birch.png';
+import summerSauna from '../assets/summer/sauna.png';
+import summerFarShore from '../assets/summer/far-shore.png';
+import summerGrass from '../assets/summer/grass.png';
+import summerWater from '../assets/summer/water.png';
+import summerFloor from '../assets/summer/floor.png';
+import summerLanterns from '../assets/summer/lanterns.png';
+import summerCrate from '../assets/summer/crate.png';
+import summerLogo from '../assets/summer/logo.png';
 import { createTexture } from './ps1/materials.ts';
 
 export interface Sprite {
@@ -116,6 +142,14 @@ const SOURCES = {
     headClosed: [metalSantaHeadClosed, ...SANTA_NECK],
     headOpen: [metalSantaHeadOpen, ...SANTA_NECK],
   },
+  summerSanta: {
+    leg: [summerSantaLeg, ...LEG_HIP],
+    arm: [summerSantaArm, ...ARM_SHOULDER],
+    micArm: [summerSantaArm, ...ARM_SHOULDER],
+    body: [summerSantaBody, ...SANTA_BODY],
+    headClosed: [summerSantaHeadClosed, ...SANTA_NECK],
+    headOpen: [summerSantaHeadOpen, ...SANTA_NECK],
+  },
   elf: {
     leg: [elfLeg, ...LEG_HIP],
     arm: [elfArm, ...ARM_SHOULDER],
@@ -132,6 +166,14 @@ const SOURCES = {
     headClosed: [metalElfHeadClosed, ...ELF_NECK],
     headOpen: [metalElfHeadOpen, ...ELF_NECK],
   },
+  summerElf: {
+    leg: [summerElfLeg, ...LEG_HIP],
+    arm: [summerElfArm, ...ARM_SHOULDER],
+    micArm: [summerElfArm, ...ARM_SHOULDER],
+    body: [summerElfBody, ...ELF_BODY],
+    headClosed: [summerElfHeadClosed, ...ELF_NECK],
+    headOpen: [summerElfHeadOpen, ...ELF_NECK],
+  },
   /** Things that the characters wear or hold. The pivot is the middle of the body or the lenses. */
   accessories: {
     sunglasses: [santaSunglasses, 31, 13],
@@ -139,6 +181,7 @@ const SOURCES = {
     metalBass: [metalSantaBass, 106, 52],
     guitar: [elfGuitar, 38, 44],
     metalGuitar: [metalElfGuitar, 40, 52],
+    accordion: [summerAccordion, 52, 33],
   },
   /** The ornament and the star are pale because the game tints them. */
   tree: {
@@ -165,6 +208,11 @@ const SOURCES = {
     sing: [metalTreeSing, ...TREE_FOOT],
     blink: [metalTreeBlink, ...TREE_FOOT],
   },
+  bonfireTree: {
+    smile: [summerBonfireSmile, ...TREE_FOOT],
+    sing: [summerBonfireSing, ...TREE_FOOT],
+    blink: [summerBonfireBlink, ...TREE_FOOT],
+  },
   snowman: {
     christmasClosed: [snowmanClosed, ...SNOWMAN_FOOT],
     christmasOpen: [snowmanOpen, ...SNOWMAN_FOOT],
@@ -174,6 +222,8 @@ const SOURCES = {
     spikesOpen: [snowmanSpikesOpen, ...SNOWMAN_FOOT],
     metalClosed: [metalSnowmanClosed, ...SNOWMAN_FOOT],
     metalOpen: [metalSnowmanOpen, ...SNOWMAN_FOOT],
+    summerClosed: [summerSnowmanClosed, ...SNOWMAN_FOOT],
+    summerOpen: [summerSnowmanOpen, ...SNOWMAN_FOOT],
   },
   drums: {
     basic: [drums, ...DRUMS_FOOT],
@@ -184,24 +234,39 @@ const SOURCES = {
     giftYellow: [giftYellow, ...GIFT_FOOT],
     giftRed: [giftRed, ...GIFT_FOOT],
     giftPurple: [giftPurple, ...GIFT_FOOT],
+    crate: [summerCrate, ...GIFT_FOOT],
     amplifier: [amplifier, ...GIFT_FOOT],
     amplifierWall: [metalAmplifiers, 32, 104],
+    lanterns: [summerLanterns, 128, 6],
+    water: [summerWater, 0, 0],
+    farShore: [summerFarShore, 128, 38],
     shadow: [shadow, 0, 0],
   },
-  landscape: {
+  /** Two kinds of trees grow in turns. */
+  christmasLandscape: {
     smallTree: [smallTree, ...SMALL_TREE_FOOT],
+    otherSmallTree: [smallTree, ...SMALL_TREE_FOOT],
     cabin: [cabin, ...CABIN_FOOT],
-    rug: [rug, 0, 0],
-    snow: [snow, 0, 0],
+    floor: [rug, 0, 0],
+    ground: [snow, 0, 0],
   },
   metalLandscape: {
     smallTree: [metalSmallTree, ...SMALL_TREE_FOOT],
+    otherSmallTree: [metalSmallTree, ...SMALL_TREE_FOOT],
     cabin: [metalCabin, ...CABIN_FOOT],
-    rug: [metalRug, 0, 0],
-    snow: [metalSnow, 0, 0],
+    floor: [metalRug, 0, 0],
+    ground: [metalSnow, 0, 0],
   },
-  finale: {
-    logo: [metalLogo, 0, 0],
+  summerLandscape: {
+    smallTree: [summerBirch, ...SMALL_TREE_FOOT],
+    otherSmallTree: [summerSpruce, ...SMALL_TREE_FOOT],
+    cabin: [summerSauna, ...CABIN_FOOT],
+    floor: [summerFloor, 0, 0],
+    ground: [summerGrass, 0, 0],
+  },
+  logos: {
+    blackMetal: [metalLogo, 0, 0],
+    midsummer: [summerLogo, 0, 0],
   },
 } satisfies Record<string, Sources>;
 

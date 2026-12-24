@@ -1,43 +1,50 @@
-/** The flash, the logo and the last words of the transformation. */
+/** The flash, the logo and the new instructions of a transformation. */
 import type { GameView } from '../GameView.ts';
-import { FINALE_AT, LOGO_AT, flashAt } from '../story/transformation.ts';
+import { flashAt, type Transformation } from '../story/transformation.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
 import { drawCenteredText } from './PixelFont.ts';
 import { isBlinkVisible } from './screens.ts';
-import { TEXTS } from './texts.ts';
+import { NEW_INSTRUCTIONS, TEXTS } from './texts.ts';
 
-const ICE = '#bfe6ff';
+const ACCENTS: Record<Transformation['name'], string> = {
+  blackMetal: '#bfe6ff',
+  midsummer: COLORS.yellow,
+};
 const LOGO_FALL_SECONDS = 0.25;
 
-export function drawFinale(
+export function drawTransformation(
   context: CanvasRenderingContext2D,
   layout: ScreenLayout,
   view: GameView,
-  time: number,
+  transformation: Transformation,
   logo: HTMLImageElement,
 ) {
   const { width, height, safeTop, safeBottom, isPortrait } = layout;
-  drawFlash(context, flashAt(time));
+  const { name, logoAt, finaleAt } = transformation;
+  const time = view.transformationTime!;
+  const accent = ACCENTS[name];
+  drawFlash(context, flashAt(transformation, time));
 
-  if (time >= LOGO_AT) {
+  if (time >= logoAt) {
     const scale = Math.min(1, (width - 8) / logo.width);
     const logoWidth = Math.round(logo.width * scale);
     const logoHeight = Math.round(logo.height * scale);
     const top = safeTop + (isPortrait ? 26 : 4);
     // Drops into its place from above.
-    const fall = Math.max(0, 1 - (time - LOGO_AT) / LOGO_FALL_SECONDS);
+    const fall = Math.max(0, 1 - (time - logoAt) / LOGO_FALL_SECONDS);
     const y = Math.round(top - fall * (top + logoHeight));
     context.imageSmoothingEnabled = false;
     context.drawImage(logo, Math.round((width - logoWidth) / 2), y, logoWidth, logoHeight);
   }
 
-  if (time >= FINALE_AT) {
+  if (time >= finaleAt) {
     const y = height - safeBottom - (isPortrait ? 96 : 60);
-    drawCenteredText(context, TEXTS.metalInstructions[0], y, 2, COLORS.white);
-    drawCenteredText(context, TEXTS.metalInstructions[1], y + 20, 1, ICE);
+    const [headline, details] = NEW_INSTRUCTIONS[name];
+    drawCenteredText(context, headline, y, 2, COLORS.white);
+    drawCenteredText(context, details, y + 20, 1, accent);
     if (isBlinkVisible(view.seconds)) {
-      drawCenteredText(context, TEXTS.tapToStart, y + 40, 2, ICE);
+      drawCenteredText(context, TEXTS.tapToStart, y + 40, 2, accent);
     }
   }
 }

@@ -54,6 +54,7 @@ class FakeAudioContext {
   createBufferSource = fakeNode;
   createBiquadFilter = fakeNode;
   createWaveShaper = fakeNode;
+  createDelay = fakeNode;
   createStereoPanner = fakeNode;
   createConvolver = fakeNode;
   createDynamicsCompressor = fakeNode;
@@ -244,7 +245,7 @@ test('a lost song is played again, and every song has its own score', async () =
 test('winning the last sung song leads through the transformation to the two buttons', async () => {
   game = createGame(5);
   await confirm();
-  assert.ok(game.view.isLastSong);
+  assert.ok(game.view.isLastOfChapter);
   playSongPerfectly();
   await confirm();
   assert.equal(game.view.state, 'transformation');
@@ -276,7 +277,7 @@ function playMetalSongPerfectly() {
   play(3);
 }
 
-test('the last two-button song leads back to the title', async () => {
+test('the last two-button song leads through the midsummer transformation', async () => {
   game = createGame(6 + metalSongs.length);
   await confirm();
   playMetalSongPerfectly();
@@ -284,8 +285,83 @@ test('the last two-button song leads back to the title', async () => {
   assert.ok(round.won);
   assert.equal(round.hits, round.notes.length);
   await confirm();
-  assert.equal(game.view.state, 'title');
+  assert.equal(game.view.state, 'transformation');
+  assert.equal(game.view.transformation!.name, 'midsummer');
   assert.equal(game.view.metal, null);
+  play(5);
+  game.pause();
+  const pausedAt = game.view.transformationTime!;
+  play(3);
+  assert.equal(game.view.transformationTime, pausedAt);
+  await confirm();
+  play(12);
+  assert.equal(game.view.state, 'finale');
+  await confirm();
+  assert.equal(game.view.state, 'playing');
+  assert.equal(game.view.strum!.songNumber, 1);
+});
+
+/** One thumb holds the chords and the other one swipes, both with touches. */
+function playStrumSongPerfectly() {
+  const played = new Set();
+  let heldChord: string | null = null;
+  game.tap(milliseconds, { x: 180, y: 440 }, 2);
+  let y = 440;
+  const moveTo = (nextY: number) => {
+    y = nextY;
+    game.drag(milliseconds, { x: 180, y }, 2);
+  };
+  while (game.view.state === 'playing') {
+    playFrame();
+    const { round, time } = game.view.strum!;
+    const chord = round.song.holds.find(({ start, end }) => start <= time && end > time)?.chord;
+    if ((chord ?? null) !== heldChord) {
+      game.release(milliseconds, 1);
+      heldChord = chord ?? null;
+      if (chord) game.tap(milliseconds, { x: chord === 'first' ? 30 : 85, y: 470 }, 1);
+    }
+    for (const note of round.notes) {
+      if (note.time > time) break;
+      if (played.has(note)) continue;
+      played.add(note);
+      const isDown = note.direction === 'down';
+      // The hand returns first, unless it is already on the right side.
+      if (isDown && y > 440) moveTo(440);
+      if (!isDown && y < 470) moveTo(470);
+      moveTo(isDown ? 470 : 440);
+    }
+  }
+  play(3);
+}
+
+test('the strummed song is won with two thumbs, and the ending leads to the title', async () => {
+  game = createGame(13);
+  await confirm();
+  playStrumSongPerfectly();
+  const { round } = game.view.strum!;
+  assert.ok(round.won);
+  assert.equal(round.hits, round.notes.length);
+  await confirm();
+  assert.equal(game.view.state, 'ending');
+  assert.deepEqual(game.view.ending, { stars: 3, maxStars: catalog.length * 3 });
+  await confirm();
+  assert.equal(game.view.state, 'ending', 'a late tap does not skip it');
+  play(3);
+  await confirm();
+  assert.equal(game.view.state, 'title');
+  assert.equal(game.view.strum, null);
+});
+
+test('the pages of the menu open when their first song is open', async () => {
+  const metalTab = { x: 120, y: 60 };
+  game = createGame();
+  await confirm();
+  game.confirm(metalTab);
+  assert.equal(game.view.menu!.selectedIndex, 0);
+  win(4);
+  game.confirm(metalTab);
+  assert.equal(game.view.state, 'menu');
+  assert.equal(game.view.menu!.selectedIndex, 5);
 });
 
 const win = (index: number) =>
@@ -310,14 +386,14 @@ test('the menu opens songs up to the first one that has not been won', async () 
 test('only open songs can be chosen by touching', async () => {
   game = createGame();
   await confirm();
-  game.confirm({ x: 120, y: 20 + 32 + 40 * 5 + 10 });
+  game.confirm({ x: 120, y: 20 + 56 + 40 * 3 + 10 });
   assert.equal(game.view.state, 'menu');
-  game.confirm({ x: 120, y: 20 + 32 + 10 });
+  game.confirm({ x: 120, y: 20 + 56 + 10 });
   assert.equal(game.view.state, 'loading');
 });
 
 test('the first two-button song begins with the transformation until it has been played', async () => {
-  const lastSungSong = catalog.findLastIndex((song) => !song.isMetal);
+  const lastSungSong = catalog.findLastIndex((song) => song.chapter === 'christmas');
   win(lastSungSong);
   game = createGame();
   await confirm();

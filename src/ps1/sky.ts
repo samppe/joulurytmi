@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { DITHER_GLSL, sharedUniforms } from './shaders.ts';
 
+/** The middle of the sun as a share of the picture's width. */
+export const SUN_X = 0.82;
+
 const FRAGMENT_SHADER = `${DITHER_GLSL}
+  #define SUN_X ${SUN_X}
   uniform vec2 uResolution;
   uniform float uTime;
   uniform vec3 uFogColor, uSkyColor, uAuroraLow, uAuroraHigh;
-  uniform float uDarkness, uMoonRadius, uMoonFullness;
+  uniform float uDarkness, uMoonRadius, uMoonFullness, uStars, uSunRadius, uSunHeight;
   varying vec2 vPosition;
 
   float random(vec2 seed) {
@@ -24,7 +28,7 @@ const FRAGMENT_SHADER = `${DITHER_GLSL}
 
   vec3 stars() {
     float star = random(floor(gl_FragCoord.xy / 2.));
-    return star > .9965 ? vec3(.75) * (.6 + .4 * sin(uTime * 2. + star * 9000.)) : vec3(0.);
+    return star > .9965 ? vec3(.75) * uStars * (.6 + .4 * sin(uTime * 2. + star * 9000.)) : vec3(0.);
   }
 
   bool isMoon() {
@@ -33,10 +37,19 @@ const FRAGMENT_SHADER = `${DITHER_GLSL}
     return length(fromCenter) < uMoonRadius && (uMoonFullness > .5 || !isInShadow);
   }
 
+  vec3 addSun(vec3 color) {
+    if (uSunRadius < 1.) return color;
+    float distance = length(gl_FragCoord.xy - uResolution * vec2(SUN_X, uSunHeight));
+    float glow = exp(-max(0., distance - uSunRadius) / (uSunRadius * 1.6));
+    color = mix(color, vec3(1., .86, .5), glow * .75);
+    return distance < uSunRadius ? vec3(1., .97, .74) : color;
+  }
+
   void main() {
     vec3 color = mix(uFogColor, uSkyColor, smoothstep(.3, .85, vPosition.y));
     color += northernLights() + stars();
     if (isMoon()) color = mix(vec3(1., .95, .7), vec3(.8, .9, 1.), uMoonFullness);
+    color = addSun(color);
     color *= 1. - uDarkness * .9;
     gl_FragColor = vec4(reduceColors(color), 1.);
   }`;

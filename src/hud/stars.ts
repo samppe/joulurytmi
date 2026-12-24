@@ -12,6 +12,7 @@ const SHAPE = [
   '.###.###.',
   '.#.....#.',
 ];
+export const STAR_SIZE = SHAPE.length;
 const STAR_COUNT = 3;
 const SPACING = 12;
 const EMPTY = '#5a5678';
@@ -33,6 +34,19 @@ export function drawStars(
   cache.set(key, image);
   // The outline is one pixel wide.
   context.drawImage(image, Math.round(left) - 1, Math.round(top) - 1);
+}
+
+/** One earned star. */
+export function drawStar(
+  context: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  scale: number,
+) {
+  context.fillStyle = COLORS.outline;
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) paint(context, left + x, top + y, scale);
+  context.fillStyle = COLORS.yellow;
+  paint(context, left, top, scale);
 }
 
 function createImage(earned: number, scale: number): HTMLCanvasElement {

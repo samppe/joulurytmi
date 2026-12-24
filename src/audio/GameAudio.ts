@@ -8,16 +8,39 @@
 import { elfPitch, finalChord } from '../song/harmony.ts';
 import type { MetalSong } from '../song/MetalSong.ts';
 import type { Song } from '../song/Song.ts';
+import type { StrumSong } from '../song/StrumSong.ts';
 import type { Note } from '../rules/types.ts';
+import type { Transformation } from '../story/transformation.ts';
+import { Accordion } from './Accordion.ts';
 import { AudioEngine } from './AudioEngine.ts';
-import { FinaleMusic } from './FinaleMusic.ts';
+import { CuePlayer, type Cue } from './CuePlayer.ts';
+import { DanceBand } from './DanceBand.ts';
 import { Instruments } from './Instruments.ts';
 import { MetalBand } from './MetalBand.ts';
 import { Sequencer, type SoundOfPhrase } from './Sequencer.ts';
 import { ELF_VOICE, Singer } from './Singer.ts';
 import { SongClock } from './SongClock.ts';
+import { TransformationMusic } from './TransformationMusic.ts';
 
 const ELF_SYLLABLE_SECONDS = 0.24;
+
+/** The last bars of the show: notes and their lengths in beats. */
+const ENDING_TUNE = [
+  [81, 1],
+  [79, 1],
+  [77, 1],
+  [76, 1],
+  [77, 1.5],
+  [74, 0.5],
+  [69, 2],
+  [74, 5],
+] as const;
+const ENDING_BEAT_SECONDS = 0.62;
+const ENDING_CHORD = [50, 57, 62, 65];
+
+interface Band {
+  setGuitarsAudible(areAudible: boolean): void;
+}
 
 export class GameAudio {
   private readonly engine = new AudioEngine();
@@ -30,10 +53,11 @@ export class GameAudio {
     this.instruments,
     this.singer,
   );
-  private readonly finaleMusic = new FinaleMusic(this.engine, this.clock, this.instruments);
 
-  /** Null until a two-button song starts. */
-  private metalBand: MetalBand | null = null;
+  /** Plays everything but the sung songs. Null until something starts. */
+  private music: { scheduleUpcomingSounds(): void } | null = null;
+  /** Null until one of the band's songs starts. */
+  private band: Band | null = null;
 
   /** @param onInterrupted called when the system stops the sound, for example for a phone call */
   constructor(onInterrupted: () => void) {
@@ -60,27 +84,71 @@ export class GameAudio {
   }
 
   /** @param time where to begin, in seconds from the start of the transformation */
-  startTransformation(time: number) {
+  startTransformation(transformation: Transformation, time: number) {
     this.clock.start(time);
-    this.finaleMusic.start(time);
+    const music = new TransformationMusic(
+      this.engine,
+      this.clock,
+      this.instruments,
+      transformation,
+    );
+    music.start(time);
+    this.music = music;
   }
 
   startMetalSong(song: MetalSong, songTime = 0) {
+    const band = new MetalBand(this.engine, this.instruments);
+    this.startBand(band, band.cuesOf(song), songTime);
+  }
+
+  startStrumSong(song: StrumSong, songTime = 0) {
+    const band = new DanceBand(this.engine, this.instruments);
+    this.startBand(band, band.cuesOf(song), songTime);
+  }
+
+  private startBand(band: Band, cues: readonly Cue[], songTime: number) {
     this.clock.start(songTime);
-    this.metalBand = new MetalBand(this.engine, this.clock, this.instruments);
-    this.metalBand.start(song, songTime);
+    const player = new CuePlayer(this.engine, this.clock, cues);
+    player.start(songTime);
+    this.music = player;
+    this.band = band;
   }
 
   /** Lets the player hear whether the notes are being hit. */
   setGuitarsAudible(areAudible: boolean) {
-    this.metalBand?.setGuitarsAudible(areAudible);
+    this.band?.setGuitarsAudible(areAudible);
   }
 
   /** The song was lost in the middle. */
-  stopMetalSong() {
-    this.metalBand = null;
-    this.instruments.powerChord(this.engine.now, 28, 1.6, 0.16);
+  stopBand() {
+    const wasMetal = this.band instanceof MetalBand;
+    this.music = null;
+    this.band = null;
+    if (wasMetal) {
+      this.instruments.powerChord(this.engine.now, 28, 1.6, 0.16);
+    } else {
+      // The air runs out of the accordion.
+      const accordion = new Accordion(this.engine, 0.15);
+      [65, 64, 62, 61].forEach((midi, index) => {
+        accordion.playNote(this.engine.now + index * 0.22, midi, index === 3 ? 0.9 : 0.24);
+      });
+    }
     this.instruments.crash(this.engine.now, 0.25);
+  }
+
+  /** A slow goodbye with the accordion alone. */
+  playEnding() {
+    const accordion = new Accordion(this.engine, 0.14);
+    let time = this.engine.now + 0.6;
+    for (const [midi, beats] of ENDING_TUNE) {
+      accordion.playNote(time, midi, beats * ENDING_BEAT_SECONDS);
+      time += beats * ENDING_BEAT_SECONDS;
+    }
+    const [, lastBeats] = ENDING_TUNE.at(-1)!;
+    const lastSeconds = lastBeats * ENDING_BEAT_SECONDS;
+    for (const midi of ENDING_CHORD) {
+      accordion.playNote(time - lastSeconds, midi, lastSeconds, 0.45);
+    }
   }
 
   isStuck(): boolean {
@@ -89,8 +157,7 @@ export class GameAudio {
 
   scheduleUpcomingSteps() {
     this.sequencer.scheduleUpcomingSteps();
-    this.finaleMusic.scheduleUpcomingSounds();
-    this.metalBand?.scheduleUpcomingSounds();
+    this.music?.scheduleUpcomingSounds();
   }
 
   songTimeAt(timestamp: number): number {

@@ -17,21 +17,21 @@ export function createSnowfall(): THREE.Points {
   const material = new THREE.ShaderMaterial({
     uniforms: sharedUniforms,
     vertexShader: `${SNAP_GLSL}
-      uniform float uTime, uWind;
+      uniform float uSnowTime, uWind, uSnow;
       varying float vStretch;
       void main() {
         vec3 flake = position;
         float speed = (.6 + fract(flake.x * 7.) * .6) * (1. + uWind);
-        flake.y = mod(flake.y - uTime * speed, 10.);
-        flake.x += sin(uTime + flake.z * 3.) * .3;
-        flake.x = mod(flake.x + 8. - uTime * uWind * (5. + speed * 3.), 16.) - 8.;
+        flake.y = mod(flake.y - uSnowTime * speed, 10.);
+        flake.x += sin(uSnowTime + flake.z * 3.) * .3;
+        flake.x = mod(flake.x + 8. - uSnowTime * uWind * (5. + speed * 3.), 16.) - 8.;
         vec4 view = modelViewMatrix * vec4(flake, 1.);
         gl_Position = snapToPixels(projectionMatrix * view);
         // The wind stretches the flakes sideways.
         vStretch = 1. + floor(uWind * 3.);
         gl_PointSize = (view.z > -11. ? 3. : view.z > -15. ? 2. : 1.) * vStretch;
 
-        float flakeCount = mix(${CALM_FLAKE_COUNT}., ${STORM_FLAKE_COUNT}., uWind);
+        float flakeCount = mix(${CALM_FLAKE_COUNT}., ${STORM_FLAKE_COUNT}., uWind) * uSnow;
         if (float(gl_VertexID) >= flakeCount) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: `

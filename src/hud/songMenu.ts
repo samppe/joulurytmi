@@ -1,21 +1,27 @@
-/** The list of songs. Songs that have not been reached yet are shown as question marks. */
+/** The list of songs, one page for each chapter of the show. Songs that have not been reached yet are shown as question marks. */
 import type { MenuSong, MenuView } from '../GameView.ts';
+import type { Chapter } from '../songs/catalog.ts';
 import type { Point, ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
 import { drawDitheredVeil } from './screens.ts';
 import { drawStars } from './stars.ts';
-import { TEXTS } from './texts.ts';
+import { CHAPTER_NAMES, TEXTS } from './texts.ts';
 
 type Context = CanvasRenderingContext2D;
 
-const HEADER_HEIGHT = 32;
+const TABS = { top: 31, height: 18 };
+const HEADER_HEIGHT = 56;
 const BOTTOM_MARGIN = 6;
 const MAX_ROW = { width: 232, height: 40 };
 const GAP = 3;
 const ICON_SIZE = 20;
-const ICE = '#bfe6ff';
-const ROW_COLORS = { christmas: '#2a2054', metal: '#16141f', locked: '#1c1830' };
+const CHAPTER_COLORS: Record<Chapter, { row: string; ink: string }> = {
+  christmas: { row: '#2a2054', ink: COLORS.yellow },
+  metal: { row: '#16141f', ink: '#bfe6ff' },
+  summer: { row: '#1c4438', ink: '#ffe890' },
+};
+const LOCKED_ROW = '#1c1830';
 const LOCKED_INK = '#7c7898';
 
 interface Box {
@@ -25,50 +31,97 @@ interface Box {
   height: number;
 }
 
-/** One column in portrait, two in landscape. */
-function boxOf(index: number, count: number, layout: ScreenLayout): Box {
-  const { width, height, safeTop, safeBottom, isPortrait } = layout;
-  const columns = isPortrait ? 1 : 2;
-  const rows = Math.ceil(count / columns);
+export type MenuItem =
+  { type: 'song'; index: number } | { type: 'chapter'; firstIndex: number } | null;
+
+interface Page {
+  readonly chapter: Chapter;
+  readonly songs: readonly MenuSong[];
+  /** Position of the page's first song in the whole list. */
+  readonly firstIndex: number;
+}
+
+function pagesOf({ songs }: MenuView): Page[] {
+  const chapters = [...new Set(songs.map(({ chapter }) => chapter))];
+  return chapters.map((chapter) => ({
+    chapter,
+    songs: songs.filter((song) => song.chapter === chapter),
+    firstIndex: songs.findIndex((song) => song.chapter === chapter),
+  }));
+}
+
+const openPage = (pages: Page[], { selectedIndex }: MenuView): Page =>
+  pages.findLast(({ firstIndex }) => firstIndex <= selectedIndex)!;
+
+function boxOfSong(position: number, count: number, layout: ScreenLayout): Box {
+  const { width, height, safeTop, safeBottom } = layout;
   const freeHeight = height - safeTop - safeBottom - HEADER_HEIGHT - BOTTOM_MARGIN;
-  const rowHeight = Math.min(MAX_ROW.height, Math.floor(freeHeight / rows));
-  const columnWidth = Math.min(MAX_ROW.width, Math.floor((width - 8) / columns));
-  const left = Math.round((width - columnWidth * columns) / 2);
+  const rowHeight = Math.min(MAX_ROW.height, Math.floor(freeHeight / count));
+  const rowWidth = Math.min(MAX_ROW.width, width - 8);
   return {
-    left: left + Math.floor(index / rows) * columnWidth + 1,
-    top: safeTop + HEADER_HEIGHT + (index % rows) * rowHeight,
-    width: columnWidth - 2,
+    left: Math.round((width - rowWidth) / 2),
+    top: safeTop + HEADER_HEIGHT + position * rowHeight,
+    width: rowWidth,
     height: rowHeight - GAP,
   };
 }
 
-/** Returns the index of the song at the given point, or null. */
-export function songAt({ x, y }: Point, count: number, layout: ScreenLayout): number | null {
-  for (let index = 0; index < count; index++) {
-    const { left, top, width, height } = boxOf(index, count, layout);
-    if (x >= left && x < left + width && y >= top && y < top + height + GAP) return index;
-  }
-  return null;
+function boxOfTab(position: number, count: number, { width, safeTop }: ScreenLayout): Box {
+  const rowWidth = Math.min(MAX_ROW.width, width - 8);
+  const tabWidth = Math.floor((rowWidth + GAP) / count);
+  const left = Math.round((width - rowWidth) / 2) + position * tabWidth;
+  return { left, top: safeTop + TABS.top, width: tabWidth - GAP, height: TABS.height };
+}
+
+const isInside = ({ x, y }: Point, { left, top, width, height }: Box) =>
+  x >= left && x < left + width + GAP && y >= top && y < top + height + GAP;
+
+/** Returns what is at the given point. */
+export function menuItemAt(point: Point, menu: MenuView, layout: ScreenLayout): MenuItem {
+  const pages = pagesOf(menu);
+  const tab = pages.findIndex((_, i) => isInside(point, boxOfTab(i, pages.length, layout)));
+  if (tab >= 0) return { type: 'chapter', firstIndex: pages[tab].firstIndex };
+  const { songs, firstIndex } = openPage(pages, menu);
+  const row = songs.findIndex((_, i) => isInside(point, boxOfSong(i, songs.length, layout)));
+  return row >= 0 ? { type: 'song', index: firstIndex + row } : null;
 }
 
 export function drawSongMenu(context: Context, layout: ScreenLayout, menu: MenuView) {
   drawDitheredVeil(context);
   drawCenteredText(context, TEXTS.chooseSong, layout.safeTop + 10, 2, COLORS.yellow);
-  menu.songs.forEach((song, index) => {
-    const box = boxOf(index, menu.songs.length, layout);
-    drawSong(context, box, song, index + 1, index === menu.selectedIndex);
+  const pages = pagesOf(menu);
+  const page = openPage(pages, menu);
+  pages.forEach((tab, index) => {
+    drawTab(context, boxOfTab(index, pages.length, layout), tab, tab === page);
+  });
+  page.songs.forEach((song, index) => {
+    const box = boxOfSong(index, page.songs.length, layout);
+    drawSong(context, box, song, page.firstIndex + index === menu.selectedIndex);
   });
 }
 
-function drawSong(context: Context, box: Box, song: MenuSong, number: number, isSelected: boolean) {
+function drawTab(context: Context, box: Box, { chapter, songs }: Page, isOpen: boolean) {
   const { left, top, width, height } = box;
-  const { isUnlocked, isMetal, title, record } = song;
-  const unlockedInk = isMetal ? ICE : COLORS.yellow;
+  const { isUnlocked } = songs[0];
+  const { row, ink } = CHAPTER_COLORS[chapter];
+  context.fillStyle = isOpen ? ink : COLORS.outline;
+  context.fillRect(left, top, width, height);
+  context.fillStyle = isUnlocked ? row : LOCKED_ROW;
+  context.fillRect(left + 1, top + 1, width - 2, height - 2);
+  const text = isUnlocked ? CHAPTER_NAMES[chapter] : TEXTS.lockedSong;
+  const color = isUnlocked ? ink : LOCKED_INK;
+  drawText(context, text, left + width / 2, top + 6, { align: 'center', color });
+}
+
+function drawSong(context: Context, box: Box, song: MenuSong, isSelected: boolean) {
+  const { left, top, width, height } = box;
+  const { isUnlocked, chapter, number, title, record } = song;
+  const { row, ink: unlockedInk } = CHAPTER_COLORS[chapter];
   const ink = isUnlocked ? unlockedInk : LOCKED_INK;
 
   context.fillStyle = isSelected ? COLORS.yellow : COLORS.outline;
   context.fillRect(left, top, width, height);
-  context.fillStyle = isUnlocked ? ROW_COLORS[isMetal ? 'metal' : 'christmas'] : ROW_COLORS.locked;
+  context.fillStyle = isUnlocked ? row : LOCKED_ROW;
   context.fillRect(left + 1, top + 1, width - 2, height - 2);
 
   const iconTop = top + Math.floor((height - ICON_SIZE) / 2);

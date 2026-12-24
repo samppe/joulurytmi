@@ -20,8 +20,17 @@ export const sharedUniforms = {
   uMoonRadius: { value: 13 },
   /** 0 is a crescent, 1 a full moon. */
   uMoonFullness: { value: 0 },
+  /** Brightness of the stars, from 0 to 1. */
+  uStars: { value: 1 },
+  /** The midnight sun. A radius of zero hides it. */
+  uSunRadius: { value: 0 },
+  uSunHeight: { value: 0.7 },
   /** 0 is calm, 1 a snowstorm. */
   uWind: { value: 0 },
+  /** Share of the snowflakes that are in the air. */
+  uSnow: { value: 1 },
+  /** Like uTime, but the snow can be stopped in the air. */
+  uSnowTime: { value: 0 },
 };
 
 /** Reduces colors to 15 bits and hides the steps with a 4x4 Bayer dither pattern. */

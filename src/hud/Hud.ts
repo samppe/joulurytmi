@@ -1,5 +1,5 @@
 /** Everything drawn on top of the 3D scene. Chooses what to show based on the game's state. */
-import type { GameView, MetalView } from '../GameView.ts';
+import type { BandView, GameView, MetalView, StrumView } from '../GameView.ts';
 import type { RhythmRound } from '../rules/RhythmRound.ts';
 import type { GameEvent } from '../rules/types.ts';
 import { INTRO_STEPS, STEPS_PER_PHRASE, endStep, phraseStart } from '../song/structure.ts';
@@ -7,14 +7,17 @@ import type { Sprites } from '../sprites.ts';
 import type { ScreenLayout } from '../Viewport.ts';
 import { COLORS } from './colors.ts';
 import type { MetalEvent } from '../rules/MetalRound.ts';
+import type { StrumEvent } from '../rules/StrumRound.ts';
 import type { Lane } from '../song/MetalSong.ts';
-import { drawFinale } from './finale.ts';
+import type { Direction } from '../song/StrumSong.ts';
+import type { Transformation } from '../story/transformation.ts';
 import { Highway } from './Highway.ts';
 import { drawLyrics } from './Lyrics.ts';
-import { drawMetalResult, drawMetalStatus, drawSongTitle } from './metalScreens.ts';
+import { drawBandResult, drawBandStatus, drawSongTitle, drawStrumHint } from './bandScreens.ts';
 import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
 import {
+  drawEndingScreen,
   drawIntro,
   drawLoadingScreen,
   drawPauseOverlay,
@@ -22,8 +25,10 @@ import {
   drawTitleScreen,
 } from './screens.ts';
 import { drawSongMenu } from './songMenu.ts';
+import { StrumBoard } from './StrumBoard.ts';
 import { ACCURACY_TEXTS, RATING_TEXTS, TEXTS } from './texts.ts';
 import { TIMELINE_BOTTOM, Timeline } from './Timeline.ts';
+import { drawTransformation } from './transformationScreen.ts';
 
 interface Feedback {
   text: string;
@@ -38,16 +43,19 @@ export class Hud {
   private readonly context: CanvasRenderingContext2D;
   private readonly timeline: Timeline;
   private readonly highway: Highway;
+  private readonly strumBoard: StrumBoard;
   private readonly ornamentIcon: HTMLImageElement;
-  private readonly metalLogo: HTMLImageElement;
+  private readonly logos: Record<Transformation['name'], HTMLImageElement>;
   private feedback: Feedback | null = null;
 
   constructor(canvas: HTMLCanvasElement, sprites: Sprites) {
     this.context = canvas.getContext('2d')!;
     this.timeline = new Timeline(this.context, sprites);
     this.highway = new Highway(this.context);
+    this.strumBoard = new StrumBoard(this.context);
     this.ornamentIcon = sprites.tree.ornament.image;
-    this.metalLogo = sprites.finale.logo.image;
+    const { blackMetal, midsummer } = sprites.logos;
+    this.logos = { blackMetal: blackMetal.image, midsummer: midsummer.image };
   }
 
   clearFeedback() {
@@ -82,6 +90,18 @@ export class Hud {
     if (event.type === 'laneMissed') this.highway.showMiss(event.lane, seconds);
   }
 
+  /** The strings vibrate also when no note was hit. */
+  showStrum(direction: Direction, seconds: number) {
+    this.strumBoard.showStrum(direction, seconds);
+  }
+
+  showStrumFeedback(event: StrumEvent, seconds: number) {
+    if (event.type === 'strumHit') this.strumBoard.showHit(seconds);
+    if (event.type === 'strumMissed' && event.wasChordWrong) {
+      this.feedback = { text: TEXTS.wrongChord, color: COLORS.red, shownAt: seconds };
+    }
+  }
+
   draw(layout: ScreenLayout, view: GameView) {
     const { context } = this;
     context.clearRect(0, 0, layout.width, layout.height);
@@ -93,13 +113,22 @@ export class Hud {
       drawSongMenu(context, layout, view.menu);
       return;
     }
-    if (view.transformationTime !== null) {
-      drawFinale(context, layout, view, view.transformationTime, this.metalLogo);
+    if (view.ending) {
+      drawEndingScreen(context, layout, view, view.ending);
+      return;
+    }
+    if (view.transformation) {
+      const logo = this.logos[view.transformation.name];
+      drawTransformation(context, layout, view, view.transformation, logo);
       if (view.state === 'paused') drawPauseOverlay(context, layout);
       return;
     }
     if (view.metal) {
       this.drawMetal(layout, view, view.metal);
+      return;
+    }
+    if (view.strum) {
+      this.drawStrumming(layout, view, view.strum);
       return;
     }
     if (!view.round || view.state === 'title') {
@@ -116,14 +145,31 @@ export class Hud {
   }
 
   private drawMetal(layout: ScreenLayout, view: GameView, metal: MetalView) {
+    this.drawBandSong(layout, view, metal, () => this.highway.draw(layout, metal, view.seconds));
+  }
+
+  private drawStrumming(layout: ScreenLayout, view: GameView, strum: StrumView) {
+    this.drawBandSong(layout, view, strum, () => {
+      this.strumBoard.draw(layout, strum, view.seconds);
+      if (view.state !== 'paused') drawStrumHint(this.context, layout, strum);
+      this.drawFeedback(layout.safeTop + 104, view.seconds);
+    });
+  }
+
+  private drawBandSong(
+    layout: ScreenLayout,
+    view: GameView,
+    song: BandView,
+    drawNotes: () => void,
+  ) {
     const { context } = this;
-    drawMetalStatus(context, layout, view, metal);
+    drawBandStatus(context, layout, view, song);
     if (view.result) {
-      drawMetalResult(context, layout, view, metal, view.result);
+      drawBandResult(context, layout, view, song, view.result);
       return;
     }
-    this.highway.draw(layout, metal, view.seconds);
-    drawSongTitle(context, layout, metal);
+    drawNotes();
+    drawSongTitle(context, layout, song);
     if (view.state === 'paused') drawPauseOverlay(context, layout);
   }
 
