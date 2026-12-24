@@ -32,6 +32,8 @@ export interface StageFrame {
 /** The eyes light up when it is this dark. */
 const GLOWING_EYES_DARKNESS = 0.6;
 const PHRASE_REACTION_SECONDS = 0.7;
+/** The mouth stays open for this long in a short syllable. */
+const SYLLABLE_SECONDS = 0.2;
 /** The star is this far from the camera when it becomes the sun. */
 const SUN_DISTANCE = 16;
 
@@ -150,12 +152,18 @@ export class Stage {
   }
 
   sing(singer: Singer, seconds: number) {
-    this.puppets[singer].sing(seconds);
+    this.openMouth(singer, seconds);
+    this.puppets[singer].jerk(seconds);
+  }
+
+  /** Only the mouth moves, when the body is busy playing. */
+  openMouth(singer: Singer, seconds: number, duration = SYLLABLE_SECONDS) {
+    this.puppets[singer].openMouth(seconds, duration);
   }
 
   /** A band member plays a note that the player hit. */
   strum(singer: Singer, seconds: number) {
-    this.sing(singer, seconds);
+    this.puppets[singer].jerk(seconds);
     if (this.look.isParty) this.confetti.burst(singer === 'santa' ? -1.1 : 1.1, 2.2, 1, 3);
   }
 

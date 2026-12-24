@@ -3,13 +3,11 @@
  * defineSong() turns the notation into data the game can play and reports mistakes clearly.
  */
 import { parseChord, parseNote, type Chord } from './harmony.ts';
+import { parsePhrase, splitWords, type Phrase, type PhraseNotation } from './lyrics.ts';
 import { STEPS_PER_BAR } from './structure.ts';
 
 /** The tree has room for this many ornaments, and every phrase can earn one. */
 export const MAX_PHRASES = 16;
-
-/** Hits closer than this would be within each other's timing window at high tempos. */
-const MIN_STEPS_BETWEEN_HITS = 2;
 
 export interface Song {
   readonly title: string;
@@ -25,17 +23,8 @@ export interface Song {
   readonly chords: readonly (readonly Chord[])[];
   /** One list of notes per bar, repeated like the chords. */
   readonly melody: readonly (readonly MelodyNote[])[];
+  /** Every phrase lasts one bar. */
   readonly phrases: readonly Phrase[];
-}
-
-export interface Phrase {
-  /** Words split into syllables: [['HY', 'VÄÄ'], ['JOU', 'LUA']]. */
-  readonly words: readonly (readonly string[])[];
-  readonly syllables: readonly string[];
-  /** Tells about each syllable whether it is the last one of its word. */
-  readonly endsWord: readonly boolean[];
-  /** The step (0–15) on which each syllable is sung. */
-  readonly hits: readonly number[];
 }
 
 export interface MelodyNote {
@@ -50,11 +39,6 @@ export interface SongNotation {
   chords: string;
   melody: string[];
   phrases: PhraseNotation[];
-}
-
-interface PhraseNotation {
-  lyrics: string;
-  rhythm: string;
 }
 
 /**
@@ -91,38 +75,15 @@ export function defineSong(notation: SongNotation): Song {
       inContext(`melody bar ${index + 1}`, () => parseMelodyBar(bar)),
     ),
     phrases: notation.phrases.map((line, index) =>
-      inContext(`phrase ${index + 1} "${line.lyrics}"`, () => parsePhrase(line)),
+      inContext(`phrase ${index + 1} "${line.lyrics}"`, () => parseBar(line)),
     ),
   };
 }
 
-function parsePhrase({ lyrics, rhythm }: PhraseNotation): Phrase {
-  const words = splitWords(lyrics.toUpperCase()).map((word) => word.split('-'));
-  const syllables = words.flat();
-  if (syllables.includes('')) throw new Error('has an empty syllable');
-
-  const hits = parseRhythm(rhythm);
-  if (hits.length !== syllables.length) {
-    throw new Error(`has ${syllables.length} syllables but ${hits.length} hits`);
-  }
-  const endsWord = words.flatMap((word) => word.map((_, index) => index === word.length - 1));
-  return { words, syllables, endsWord, hits };
-}
-
-function parseRhythm(rhythm: string): number[] {
-  const steps = [...rhythm.replaceAll(' ', '')];
-  assertFullBar(steps);
-  const hits: number[] = [];
-  steps.forEach((symbol, step) => {
-    if (symbol === '.') return;
-    if (symbol !== 'x') throw new Error(`unknown rhythm symbol "${symbol}"`);
-    const previous = hits.at(-1);
-    if (previous !== undefined && step - previous < MIN_STEPS_BETWEEN_HITS) {
-      throw new Error(`hits must be at least ${MIN_STEPS_BETWEEN_HITS} steps apart`);
-    }
-    hits.push(step);
-  });
-  return hits;
+function parseBar(line: PhraseNotation): Phrase {
+  const result = parsePhrase(line);
+  if (result.stepCount !== STEPS_PER_BAR) throw new Error('has to last exactly one bar');
+  return result;
 }
 
 /** Reads one bar of chords: 'C' lasts the whole bar, 'F-C' changes in the middle. */
@@ -134,18 +95,8 @@ function parseChordBar(bar: string): Chord[] {
 
 function parseMelodyBar(bar: string): MelodyNote[] {
   const steps = splitWords(bar);
-  assertFullBar(steps);
-  return steps.flatMap((name, step) => (name === '.' ? [] : [{ step, midi: parseNote(name) }]));
-}
-
-function assertFullBar(steps: readonly string[]) {
   if (steps.length !== STEPS_PER_BAR) {
     throw new Error(`expected ${STEPS_PER_BAR} steps, got ${steps.length}`);
   }
-}
-
-function splitWords(text: string): string[] {
-  const words = text.trim().split(/\s+/);
-  if (words[0] === '') throw new Error('is empty');
-  return words;
+  return steps.flatMap((name, step) => (name === '.' ? [] : [{ step, midi: parseNote(name) }]));
 }

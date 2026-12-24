@@ -5,7 +5,7 @@ repeat its rhythm by tapping the screen, and the tree gets an ornament for every
 
 After five songs the show turns into winter metal, and the game changes too: notes come down two
 lanes, and you press the left and right button with your thumbs. On a keyboard, use the arrow keys
-or F and J.
+or F and J. Santa growls and the elf sings, whether or not you hit the notes.
 
 After five metal songs the ice breaks and it is Midsummer. Now you strum: swipe up or down anywhere on
 the screen when an arrow reaches the strings, and hold a chord button with your left thumb. On a
@@ -58,8 +58,9 @@ main.ts ──> Game ──> rules/ ──> song/       what happens: timing, sc
 - **`Game.ts`** moves between the title, the song menu, the songs, the results, the transformations
   and the ending, and passes the events on. A lost song is played again.
 - **`audio/`, `stage/` and `hud/`** react to the events. They never change the score.
-- **`audio/Singer.ts`** sings the lyrics. There are no recordings: `speechSounds.ts` describes how
-  the mouth is held in each letter, and `VocalTract.ts` turns that into sound.
+- **`audio/Singer.ts`** sings the lyrics. There are no recordings: `vocalCords.ts` makes the clean or
+  growling sound of the throat, `speechSounds.ts` describes how the mouth is held in each letter, and
+  `VocalTract.ts` puts them together.
 - **`InputDevice.ts`** finds out whether the player uses touch or a keyboard. The instructions for both
   are in `CONTROLS` in `hud/texts.ts`.
 - **`StrumHands.ts`** turns the movements of two thumbs into strums and chords.
@@ -119,6 +120,11 @@ These songs are in `src/songs/metal/`. A song is a list of sections, each with i
   lead: 'B4:8 G4:8',
   tremolo: true,
   buttons: 'L...R...L.R.B...',
+  vocals: [
+    santa('LU-MI-TÖI-DEN SO-TU-RI', 'x... x... x... x... | x... x... x... ....'),
+    rest(1),
+    elf('LU-MI TU-LEE', 'x... x... x... x...'),
+  ],
 }
 ```
 
@@ -126,7 +132,13 @@ These songs are in `src/songs/metal/`. A song is a list of sections, each with i
   note and `-` a rest. `E2:2/3` is one note of a triplet. `lead` is the melody guitar.
 - `buttons` has one character per step: `L`, `R`, `B` for both, or a dot.
 - `riff`, `lead` and `buttons` repeat until the section ends. Their length must be full bars.
-- The drum patterns are in `src/song/BandSong.ts`.
+- `vocals` has the lines of the section one after another, without repeating. `santa` growls, `elf`
+  sings, `both` is for the two of them and `rest(1)` is one bar without words. The words and the
+  rhythm are written like in the first songs, but a line can last several bars.
+- The words need no melody. Santa follows `riff` and the elf follows `lead`, so each syllable gets the
+  note that is sounding on its step.
+- The drum patterns are in `src/song/BandSong.ts`. The volumes of the voices are in the beginning of
+  `src/audio/Singer.ts`.
 
 Add a new song to `src/songs/metal/index.ts` and its look to `METAL_SONG_LOOKS` in
 `src/story/looks.ts`. Open <http://localhost:8080/?song=7> to begin from the first of these songs.

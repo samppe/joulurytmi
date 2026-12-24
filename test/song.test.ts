@@ -5,6 +5,7 @@ import { chordAt, elfPitch, finalChord, santaPitch } from '../src/song/harmony.t
 import { defineSong, phrase, type SongNotation } from '../src/song/Song.ts';
 import { INTRO_STEPS } from '../src/song/structure.ts';
 import { songForRound, songs, tempoForRound } from '../src/songs/index.ts';
+import { metalSongs } from '../src/songs/metal/index.ts';
 
 const BAR = 'C5 . . .  . . . .  . . . .  . . . .';
 const notation = (overrides: Partial<SongNotation> = {}): SongNotation => ({
@@ -67,7 +68,8 @@ test('sings the notes of the current chord', () => {
 
 const mistakes: [string, Partial<SongNotation>, RegExp][] = [
   ['too few hits', { phrases: [phrase('HO HO', 'x... .... .... ....')] }, /2 syllables but 1 hits/],
-  ['a short bar', { phrases: [phrase('HO', 'x... ....')] }, /expected 16 steps, got 8/],
+  ['a short bar', { phrases: [phrase('HO', 'x... ....')] }, /has 8 steps, not full bars/],
+  ['a second bar', { phrases: [phrase('HO', 'x'.padEnd(32, '.'))] }, /exactly one bar/],
   ['hits too close', { phrases: [phrase('HO HO', 'xx.. .... .... ....')] }, /2 steps apart/],
   ['a strange symbol', { phrases: [phrase('HO', 'o... .... .... ....')] }, /symbol "o"/],
   ['an unknown chord', { chords: 'C H' }, /chords: unknown chord "H"/],
@@ -96,9 +98,13 @@ test('rounds go through the playlist and speed up', () => {
 });
 
 test('the font can show the lyrics of every song', () => {
-  for (const song of songs) {
-    for (const character of song.phrases.flatMap((line) => line.syllables).join('')) {
-      assert.ok(glyphFor(character), `${song.title}: the font has no "${character}"`);
+  const lyrics = [
+    ...songs.map(({ title, phrases }) => ({ title, lines: phrases })),
+    ...metalSongs.map(({ title, vocals }) => ({ title, lines: vocals })),
+  ];
+  for (const { title, lines } of lyrics) {
+    for (const character of lines.flatMap(({ words }) => words.flat()).join('')) {
+      assert.ok(glyphFor(character), `${title}: the font has no "${character}"`);
     }
   }
 });

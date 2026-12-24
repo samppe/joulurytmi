@@ -4,8 +4,8 @@
  */
 import { midiToFrequency, type AudioEngine } from './AudioEngine.ts';
 
-const DISTORTION_CURVE = createDistortionCurve();
 const GAIN_BEFORE_DISTORTION = 9;
+const DISTORTION = 5;
 const ATTACK_SECONDS = 0.003;
 const RELEASE_SECONDS = 0.025;
 /** A palm on the strings stops the note quickly. */
@@ -35,9 +35,7 @@ export class Guitar {
     this.strings = engine.gain(GAIN_BEFORE_DISTORTION);
     // Without this the lowest notes would turn into mud.
     const tightness = engine.filter({ type: 'highpass', frequency: 120, q: 0.7 });
-    const distortion = context.createWaveShaper();
-    distortion.curve = DISTORTION_CURVE;
-    distortion.oversample = '2x';
+    const distortion = engine.distortion(DISTORTION);
     // The loudspeaker: no very high sounds, and a peak that also a phone can play.
     const presence = engine.filter({ type: 'peaking', frequency: 1900, q: 0.8 });
     presence.gain.value = 5;
@@ -86,11 +84,4 @@ export class Guitar {
       string.detune.value = this.detune;
     }
   }
-}
-
-/** Flattens the peaks of the sound, like an amplifier turned up too loud. */
-function createDistortionCurve(): Float32Array<ArrayBuffer> {
-  const curve = new Float32Array(2049);
-  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 1024 - 1) * 5);
-  return curve;
 }

@@ -1,9 +1,11 @@
 /** The two-button songs and their rules. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { vocalLineAt, wrapWords } from '../src/hud/Lyrics.ts';
 import { MetalRound } from '../src/rules/MetalRound.ts';
 import { beatAt } from '../src/song/BandSong.ts';
 import { defineMetalSong, type SectionNotation } from '../src/song/MetalSong.ts';
+import { both, elf, rest, santa } from '../src/song/vocals.ts';
 import { metalSongs } from '../src/songs/metal/index.ts';
 import { summerSongs } from '../src/songs/summer/index.ts';
 
@@ -70,6 +72,91 @@ test('reports mistakes in the notation', () => {
   assert.throws(() => define({ buttons: 'LL..............' }), /left button is too fast/);
   assert.throws(() => define({ riff: 'E2:3' }), /3 steps/);
   assert.throws(() => define({ riff: 'E2' }), /no length/);
+});
+
+const HALVES = 'x... .... x... ....';
+const { vocals } = define({
+  bars: 4,
+  riff: 'E2:8 G2:8',
+  lead: 'E5:8 B4:8',
+  vocals: [santa('HEI VAAN', HALVES), rest(1), elf('HEI VAAN', HALVES), both('HEI-PÄ', HALVES)],
+});
+
+test('places the words in time, one line after another', () => {
+  assert.deepEqual(
+    vocals.map(({ singers, notes }) => [singers.join(), ...notes.map(({ time }) => time)]),
+    [
+      ['santa', 2, 3],
+      ['elf', 6, 7],
+      ['santa,elf', 8, 9],
+    ],
+  );
+  const [{ start, end, notes }] = vocals;
+  assert.equal(start, 2);
+  assert.ok(end > 3.8 && end < 4, 'the last syllable lasts almost until the next line');
+  assert.deepEqual(
+    notes.map(({ letters, endsWord }) => [letters, endsWord]),
+    [
+      ['HEI', true],
+      ['VAAN', true],
+    ],
+  );
+  assert.deepEqual(
+    vocals[2].notes.map(({ endsWord }) => endsWord),
+    [false, true],
+  );
+});
+
+test('Santa follows the riff, and the elf the lead guitar in a comfortable octave', () => {
+  const pitches = vocals[0].notes.map(({ midi }) => [midi.santa, midi.elf]);
+  assert.deepEqual(pitches, [
+    [40, 64],
+    [43, 59],
+  ]);
+  const [withoutLead] = define({ vocals: [elf('HEI', 'x'.padEnd(16, '.'))] }).vocals;
+  assert.equal(withoutLead.notes[0].midi.elf, 40 + 24);
+});
+
+test('reports mistakes in the words', () => {
+  const sing = (lyrics: string, rhythm: string) => () =>
+    define({ vocals: [santa(lyrics, rhythm)] });
+  assert.throws(sing('HEI', HALVES), /section 1: "HEI" has 1 syllables but 2 hits/);
+  assert.throws(sing('HEI', 'x'.padEnd(48, '.')), /section 1: there is no room for "HEI"/);
+});
+
+test('a line is shown slightly before it is sung, but not before the previous one is over', () => {
+  const [first, second, third] = vocals;
+  const shownAt = (time: number) => vocalLineAt(vocals, time);
+  assert.equal(shownAt(1), undefined);
+  assert.equal(shownAt(1.5), first);
+  assert.equal(shownAt(first.end + 0.2), first);
+  assert.equal(shownAt(5), undefined);
+  assert.equal(shownAt(second.end - 0.1), second);
+  assert.equal(shownAt(second.end + 0.01), third);
+  assert.equal(shownAt(third.end + 1), undefined);
+});
+
+const phone = { width: 240, height: 520, safeTop: 0, safeBottom: 0, isPortrait: true };
+
+test('long lines are divided into rows of about the same length', () => {
+  const rowsOf = (text: string) => {
+    const words = text.split(' ').map((word) => [word]);
+    return wrapWords(words, phone).map((row) => row.join(' '));
+  };
+  assert.deepEqual(rowsOf('HILJAA NYT, HILJAA NYT'), ['HILJAA NYT,', 'HILJAA NYT']);
+  assert.deepEqual(rowsOf('HYVÄÄ JOULUA'), ['HYVÄÄ JOULUA']);
+  assert.deepEqual(rowsOf('JOULUPUKKI'), ['JOULUPUKKI']);
+});
+
+test('the words of the songs can be sung and read', () => {
+  for (const metalSong of metalSongs) {
+    for (const { words, notes, end } of metalSong.vocals) {
+      const text = `${metalSong.title}: ${words.map((word) => word.join('')).join(' ')}`;
+      assert.ok(wrapWords(words, phone).length <= 2, `${text} needs too many rows`);
+      assert.ok(Math.min(...notes.map(({ duration }) => duration)) > 0.12, `${text} is too fast`);
+      assert.ok(end < metalSong.duration, `${text} is cut off`);
+    }
+  }
 });
 
 test('the songs are fast and of a reasonable length', () => {

@@ -127,6 +127,16 @@ export class AudioEngine {
     return node;
   }
 
+  /** Flattens the peaks of the sound, like an amplifier turned up too loud. */
+  distortion(drive: number, level = 1): WaveShaperNode {
+    const node = this.context.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) curve[i] = level * Math.tanh((i / 1024 - 1) * drive);
+    node.curve = curve;
+    node.oversample = '2x';
+    return node;
+  }
+
   private createNoise(channels: number, seconds: number, level: (progress: number) => number) {
     const length = Math.floor(this.context.sampleRate * seconds);
     const buffer = this.context.createBuffer(channels, length, this.context.sampleRate);

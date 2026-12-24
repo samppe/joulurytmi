@@ -97,7 +97,7 @@ export class GameAudio {
   }
 
   startMetalSong(song: MetalSong, songTime = 0) {
-    const band = new MetalBand(this.engine, this.instruments);
+    const band = new MetalBand(this.engine, this.instruments, this.singer);
     this.startBand(band, band.cuesOf(song), songTime);
   }
 

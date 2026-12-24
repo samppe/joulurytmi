@@ -19,8 +19,7 @@ export interface Costume {
 }
 
 const PIXELS_PER_UNIT = 64;
-const SYLLABLE_MOTION_SECONDS = 0.24;
-const MOUTH_OPEN_SECONDS = 0.2;
+const JERK_SECONDS = 0.24;
 const SPIN_SECONDS = 0.45;
 const LONG_AGO = -9;
 /** Share of a spin after which the paper is seen from its edge, a good moment to change clothes. */
@@ -49,9 +48,10 @@ export class Puppet {
   private readonly body: Paper;
   private readonly eyes: THREE.Group;
   private readonly accessories: Paper[] = [];
-  private lastSyllableAt = LONG_AGO;
+  private mouthClosesAt = LONG_AGO;
+  private lastJerkAt = LONG_AGO;
   private lastSpinAt = LONG_AGO;
-  /** Alternates on every syllable, so that the character jerks left and right. */
+  /** Alternates, so that the character jerks left and right. */
   private leansLeft = false;
 
   constructor(costume: Costume, rig: CharacterRig, shadow: Sprite) {
@@ -114,8 +114,13 @@ export class Puppet {
     this.eyes.visible = areGlowing;
   }
 
-  sing(seconds: number) {
-    this.lastSyllableAt = seconds;
+  openMouth(seconds: number, duration: number) {
+    this.mouthClosesAt = seconds + duration;
+  }
+
+  /** The whole body moves to a note or a syllable. */
+  jerk(seconds: number) {
+    this.lastJerkAt = seconds;
     this.leansLeft = !this.leansLeft;
   }
 
@@ -131,12 +136,9 @@ export class Puppet {
 
     const sway = swayAt(beat);
     const bounce = bounceAt(beat);
-    const sinceSyllable = seconds - this.lastSyllableAt;
-    /** 1 when a syllable starts, fades to 0. */
-    const accent = Math.max(0, 1 - sinceSyllable / SYLLABLE_MOTION_SECONDS);
-
-    const isMouthOpen = sinceSyllable < MOUTH_OPEN_SECONDS;
-    showSprite(this.head, isMouthOpen ? sprites.headOpen : sprites.headClosed);
+    /** 1 when a jerk starts, fades to 0. */
+    const accent = Math.max(0, 1 - (seconds - this.lastJerkAt) / JERK_SECONDS);
+    showSprite(this.head, seconds < this.mouthClosesAt ? sprites.headOpen : sprites.headClosed);
 
     const stretch = 1 - 0.05 * (1 - bounce) + accent * 0.1;
     this.figure.scale.set(this.rig.scale * (2 - stretch), this.rig.scale * stretch, 1);

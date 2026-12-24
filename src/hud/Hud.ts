@@ -13,7 +13,7 @@ import type { Lane } from '../song/MetalSong.ts';
 import type { Direction } from '../song/StrumSong.ts';
 import type { Transformation } from '../story/transformation.ts';
 import { Highway } from './Highway.ts';
-import { drawLyrics } from './Lyrics.ts';
+import { drawLyrics, drawVocals, vocalLineAt } from './Lyrics.ts';
 import { drawBandResult, drawBandStatus, drawSongTitle, drawStrumHint } from './bandScreens.ts';
 import { PAUSE_BUTTON_SPACE, drawPauseButton } from './PauseButton.ts';
 import { drawCenteredText, drawText } from './PixelFont.ts';
@@ -160,14 +160,19 @@ export class Hud {
   }
 
   private drawMetal(layout: ScreenLayout, view: GameView, metal: MetalView) {
-    this.drawBandSong(layout, view, metal, () =>
-      this.highway.draw(layout, metal, view.seconds, this.controls),
-    );
+    this.drawBandSong(layout, view, metal, () => {
+      this.highway.draw(layout, metal, view.seconds, this.controls);
+      const line = vocalLineAt(metal.round.song.vocals, metal.time);
+      if (line) drawVocals(this.context, layout, line, metal.time);
+      // Some songs begin to sing so soon that the title has to give way.
+      else drawSongTitle(this.context, layout, metal);
+    });
   }
 
   private drawStrumming(layout: ScreenLayout, view: GameView, strum: StrumView) {
     this.drawBandSong(layout, view, strum, () => {
       this.strumBoard.draw(layout, strum, view.seconds, this.controls);
+      drawSongTitle(this.context, layout, strum);
       if (view.state !== 'paused') drawStrumHint(this.context, layout, strum, this.controls);
       this.drawFeedback(layout.safeTop + 104, view.seconds);
     });
@@ -177,7 +182,7 @@ export class Hud {
     layout: ScreenLayout,
     view: GameView,
     song: BandView,
-    drawNotes: () => void,
+    drawNotesAndTexts: () => void,
   ) {
     const { context } = this;
     drawBandStatus(context, layout, view, song);
@@ -185,8 +190,7 @@ export class Hud {
       drawBandResult(context, layout, view, song, view.result, this.controls);
       return;
     }
-    drawNotes();
-    drawSongTitle(context, layout, song);
+    drawNotesAndTexts();
     if (view.state === 'paused') drawPauseOverlay(context, layout, this.controls);
   }
 

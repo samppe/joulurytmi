@@ -1,8 +1,9 @@
 /**
- * "Säkkijärven polkka", a Finnish folk tune. Only the melody is used, because the well-known
- * lyrics are from 1953 and protected by copyright.
+ * "Säkkijärven polkka", a Finnish folk tune. Only the melody is used. The well-known lyrics are
+ * from 1953 and protected by copyright, so these are completely different.
  */
 import { defineMetalSong } from '../../song/MetalSong.ts';
+import { both, elf, santa } from '../../song/vocals.ts';
 
 /** Three quick notes in the time of two steps. */
 const triplet = (notes: string) =>
@@ -64,6 +65,9 @@ const buttonsD = `
   L.R.L.R.L.R.LRLR L.R.L.R.R.L.R...
   L.R.L.R.L.R.LRLR L.R.L.R.B...B...`;
 
+/** Seven syllables, one on each beat of two bars. */
+const beats = 'x...x...x...x... x...x...x.......';
+
 export const sakkijarvenPolkka = defineMetalSong({
   title: 'SÄKKIJÄRVEN POLKKA',
   composer: 'KANSANSÄVELMÄ',
@@ -76,6 +80,7 @@ export const sakkijarvenPolkka = defineMetalSong({
       riff: 'E2:8 A2:8 | B2:8 E2:8 | E2:8 A2:8 | B2:8 E2:8',
       lead: partA,
       buttons: 'R...L...R.L.L... R...L...R.L.L... R...L...R.L.L... R.L.R.L.B.......',
+      vocals: [elf('LAT-TI-A ON HIL-JAI-NEN', beats), elf('KU-KAAN TÄÄL-LÄ TANS-SI EI', beats)],
     },
     {
       bars: 8,
@@ -84,6 +89,12 @@ export const sakkijarvenPolkka = defineMetalSong({
       riff: accompaniment(chordsA),
       lead: partA,
       buttons: buttonsA,
+      vocals: [
+        santa('SAAP-PAAT AL-KAA KO-PIS-TA', beats),
+        santa('PÖY-DÄT KAA-TUU TIEL-TÄ POIS', beats),
+        santa('TONT-TU SOIT-TAA KI-TA-RAA', beats),
+        santa('LAT-TI-A JO NOT-KAH-TAA', beats),
+      ],
     },
     {
       bars: 8,
@@ -92,6 +103,12 @@ export const sakkijarvenPolkka = defineMetalSong({
       riff: accompaniment(chordsB),
       lead: partB,
       buttons: buttonsB,
+      vocals: [
+        elf('POLK-KA KÄS-KEE TANS-SI-MAAN', beats),
+        elf('PAK-KA-NEN SAA PAU-KUT-TAA', beats),
+        elf('NAA-PU-RIT-KIN HE-RÄ-SI', beats),
+        elf('TU-LI-VAT JA TANS-SI-VAT', beats),
+      ],
     },
     {
       bars: 8,
@@ -100,6 +117,12 @@ export const sakkijarvenPolkka = defineMetalSong({
       riff: accompaniment(chordsC),
       lead: partC,
       buttons: buttonsC,
+      vocals: [
+        santa('YK-SI, KAK-SI, KOL-ME, HOP!', beats),
+        both('JAL-KA Y-LÖS, TOI-NEN, HOP!', beats),
+        santa('PAR-TA HEI-LUU, TUK-KA, HOP!', beats),
+        both('YK-SI, KAK-SI, KOL-ME, HOP!', beats),
+      ],
     },
     {
       bars: 8,
@@ -117,6 +140,12 @@ export const sakkijarvenPolkka = defineMetalSong({
       riff: accompaniment(chordsA),
       lead: partA,
       buttons: buttonsA,
+      vocals: [
+        both('POLK-KA KÄS-KEE TANS-SI-MAAN', beats),
+        both('AA-MUUN AS-TI JAK-SE-TAAN', beats),
+        both('SAAP-PAAT SU-LAA LAT-TI-AAN', beats),
+        both('VIE-LÄ KER-RAN UU-DES-TAAN!', beats),
+      ],
     },
     {
       bars: 2,
@@ -124,6 +153,7 @@ export const sakkijarvenPolkka = defineMetalSong({
       drums: 'hits',
       riff: 'E2:4 -:4 B2:4 -:4 | E2:16',
       buttons: 'B.......B....... B...............',
+      vocals: [both('POLK-KA! HEI!', 'x.......x....... x...............')],
     },
   ],
 });

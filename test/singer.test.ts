@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AudioEngine } from '../src/audio/AudioEngine.ts';
-import { SANTA_VOICE, Singer } from '../src/audio/Singer.ts';
+import { SANTA_GROWL, SANTA_VOICE, Singer } from '../src/audio/Singer.ts';
 import { readSyllable } from '../src/audio/speechSounds.ts';
 
 /** Sings a syllable whose beat is at one second, and tells when its sounds begin. */
-function sing(letters: string, { now = 0, endsWord = false } = {}) {
+function sing(letters: string, { now = 0, endsWord = false, voice = SANTA_VOICE } = {}) {
   const buzzes: number[] = [];
   const noises: number[] = [];
   /** The times when the voice is let out of the mouth. */
@@ -20,6 +20,7 @@ function sing(letters: string, { now = 0, endsWord = false } = {}) {
     connect() {},
     frequency: ignoredParameter,
     detune: ignoredParameter,
+    playbackRate: ignoredParameter,
     gain: {
       ...ignoredParameter,
       setTargetAtTime(level: number, time: number) {
@@ -27,11 +28,20 @@ function sing(letters: string, { now = 0, endsWord = false } = {}) {
       },
     },
   };
+  const context = {
+    sampleRate: 100,
+    createBuffer: (_channels: number, length: number) => ({
+      getChannelData: () => new Float32Array(length),
+    }),
+    createBufferSource: () => ({ ...node, start: (time: number) => buzzes.push(time), stop() {} }),
+  };
   const engine = {
+    context,
     now,
     gain: () => node,
     outputGain: () => node,
     filter: () => node,
+    distortion: () => node,
     oscillator(time: number) {
       buzzes.push(time);
       return node;
@@ -39,7 +49,7 @@ function sing(letters: string, { now = 0, endsWord = false } = {}) {
     noise: (time: number) => noises.push(time),
   };
   const singer = new Singer(engine as unknown as AudioEngine);
-  singer.sing({ time: 1, letters, midi: 50, duration: 0.4, endsWord }, SANTA_VOICE);
+  singer.sing({ time: 1, letters, midi: 50, duration: 0.4, endsWord }, voice);
   return { start: Math.min(...buzzes), noises, vowelStart: Math.min(...openings) };
 }
 
@@ -69,6 +79,10 @@ test('the vowel lands on the beat and the consonants come before it', () => {
     assert.ok(start <= vowelStart, letters);
   }
   assert.ok(sing('SA').noises[0] < 0.95);
+});
+
+test('a growl is as punctual as a clean voice', () => {
+  assert.deepEqual(sing('SAT', { voice: SANTA_GROWL }), sing('SAT'));
 });
 
 test('a syllable that comes without warning starts right away', () => {

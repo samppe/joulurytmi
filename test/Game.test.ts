@@ -97,9 +97,10 @@ beforeEach(() => {
   game = createGame(1);
 });
 
-function createGame(firstRound?: number) {
-  const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
-  return new Game(ignoreEverything, ignoreEverything, viewport as never, progress, firstRound);
+const ignoreEverything = new Proxy({}, { get: () => () => undefined }) as never;
+
+function createGame(firstRound?: number, stage = ignoreEverything) {
+  return new Game(stage, ignoreEverything, viewport as never, progress, firstRound);
 }
 
 function play(seconds: number) {
@@ -472,6 +473,22 @@ test('a two-button song continues slightly earlier after a pause', async () => {
   assert.ok(game.view.metal!.time < pausedAt);
   play(2);
   assert.ok(game.view.metal!.time > pausedAt);
+});
+
+test('the mouths of the band follow the words', async () => {
+  const sung: string[] = [];
+  const stage = new Proxy(
+    { openMouth: (name: string) => sung.push(name) },
+    { get: (methods, key) => Reflect.get(methods, key) ?? (() => undefined) },
+  );
+  game = createGame(7, stage as never);
+  await confirm();
+  playMetalSongPerfectly();
+  const { vocals } = metalSongs[0];
+  assert.deepEqual(
+    sung,
+    vocals.flatMap(({ singers, notes }) => notes.flatMap(() => singers)),
+  );
 });
 
 test('the transformation can be paused', async () => {

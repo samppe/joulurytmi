@@ -11,6 +11,14 @@ import { QUICK, SOFT, VocalTract, type Voice } from './VocalTract.ts';
 
 export const SANTA_VOICE: Voice = { volume: 0.95, formantScale: 1 };
 export const ELF_VOICE: Voice = { volume: 0.75, formantScale: 1.25 };
+/** The voices of the metal songs have to be heard over a loud band. */
+export const SANTA_GROWL: Voice = {
+  volume: 1,
+  formantScale: 0.92,
+  isGrowl: true,
+  distortion: 1.5,
+};
+export const ELF_METAL_VOICE: Voice = { volume: 1.1, formantScale: 1.25, distortion: 1.5 };
 
 /** The vowel starts this much after the beat, which leaves time for the volume to rise. */
 const ATTACK_SECONDS = 0.008;

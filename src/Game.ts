@@ -64,6 +64,8 @@ const SONG_TITLES = catalog.map(({ title }) => title);
 const TUTORIAL_ROUND = program.findIndex(({ kind }) => kind === 'strum') + 1;
 /** A paused song of the band continues slightly earlier, so that the thumbs find the rhythm. */
 const BAND_REWIND_SECONDS = 1.5;
+/** The mouth closes slightly before the syllable ends, or else it would look open all the time. */
+const MOUTH_CLOSING_SECONDS = 0.06;
 
 export class Game {
   private readonly stage: Stage;
@@ -531,9 +533,27 @@ export class Game {
       return;
     }
     this.scheduleSound();
+    const previousTime = this.songTime;
     this.songTime = this.audio!.songTimeAt(now);
-    if (this.metalRound) this.handleMetalEvents(this.metalRound.update(this.songTime));
-    else this.handleStrumEvents(this.strumRound!.update(this.songTime));
+    if (this.metalRound) {
+      this.moveMouths(this.metalRound.song, previousTime);
+      this.handleMetalEvents(this.metalRound.update(this.songTime));
+    } else {
+      this.handleStrumEvents(this.strumRound!.update(this.songTime));
+    }
+  }
+
+  /** The band sings by itself, however well the player plays. */
+  private moveMouths({ vocals }: MetalSong, previousTime: number) {
+    const seconds = performance.now() / 1000;
+    for (const { singers, notes } of vocals) {
+      for (const { time, duration } of notes) {
+        if (time <= previousTime || time > this.songTime) continue;
+        for (const name of singers) {
+          this.stage.openMouth(name, seconds, duration - MOUTH_CLOSING_SECONDS);
+        }
+      }
+    }
   }
 
   private handleMetalEvents(events: MetalEvent[]) {
@@ -566,6 +586,7 @@ export class Game {
         case 'strumHit':
           this.audio!.setGuitarsAudible(true);
           this.stage.strum('elf', seconds);
+          this.stage.openMouth('elf', seconds);
           if (event.direction === 'down') this.stage.sing('santa', seconds);
           break;
         case 'strumMissed':

@@ -1,27 +1,26 @@
 /**
- * The throat and mouth during one syllable: a buzz that goes through one filter for each resonance
- * (formant) of the mouth, and noise for hisses and pops.
+ * The throat and mouth during one syllable: the sound of the vocal cords goes through one filter
+ * for each resonance (formant) of the mouth, and noise makes hisses and pops.
  */
 import type { AudioEngine } from './AudioEngine.ts';
 import type { Mouth, Noise } from './speechSounds.ts';
+import { buzz, growl } from './vocalCords.ts';
 
 export interface Voice {
   readonly volume: number;
   /** A smaller head has higher formants. */
   readonly formantScale: number;
+  readonly isGrowl?: boolean;
+  /** Flattens the peaks of the voice, so that the words are heard over a loud band. */
+  readonly distortion?: number;
 }
 
+/** The sharpness of each resonance. A growl has one more, because it is so noisy. */
 const FORMANT_QUALITIES = [7, 10, 10];
+const GROWL_QUALITIES = [9, 13, 13, 13];
 const FORMANT_GAIN = 3.35;
-
-/**
- * The second, slightly detuned cord makes the voice thicker. It is quieter, because two equal cords
- * would silence each other now and then.
- */
-const CORDS = [
-  { detune: 0, volume: 0.75 },
-  { detune: 9, volume: 0.22 },
-];
+/** The highest resonance of a growl stays in place and is as loud as the third. */
+const TOP_FORMANT = 3600;
 
 /** The tongue strikes this often in a trilled R. */
 const TRILL_SECONDS = 0.038;
@@ -48,36 +47,31 @@ export class VocalTract {
     this.output = engine.outputGain(true);
     this.output.gain.setValueAtTime(voice.volume, start);
     this.tongue = engine.gain(1);
-    this.resonances = FORMANT_QUALITIES.map((q) => {
+    const { isGrowl, distortion } = voice;
+    let lips: AudioNode = this.output;
+    if (distortion) {
+      lips = engine.distortion(distortion, 1 / distortion);
+      lips.connect(this.output);
+    }
+    this.resonances = (isGrowl ? GROWL_QUALITIES : FORMANT_QUALITIES).map((q) => {
       const filter = engine.filter({ type: 'bandpass', frequency: 1000, q });
       const level = engine.gain(0);
       this.tongue.connect(filter);
       filter.connect(level);
-      level.connect(this.output);
+      level.connect(lips);
       return { frequency: filter.frequency, level: level.gain };
     });
-    this.buzz(start, end);
-  }
-
-  /** The pitch slides into place and drops at the end, like in speech. */
-  private buzz(start: number, end: number) {
-    const { engine, pitch } = this;
-    for (const { detune, volume } of CORDS) {
-      const level = engine.gain(volume);
-      level.connect(this.tongue);
-      const cord = engine.oscillator(start, 'sawtooth', pitch * 1.12, end - start, level);
-      cord.detune.value = detune;
-      cord.frequency.exponentialRampToValueAtTime(pitch, start + 0.05);
-      cord.frequency.setValueAtTime(pitch, start + Math.max(0.05, (end - start) * 0.6));
-      cord.frequency.exponentialRampToValueAtTime(pitch * 0.9, end);
-    }
+    const makeSound = isGrowl ? growl : buzz;
+    makeSound(engine, { pitch, start, end }, this.tongue);
   }
 
   /**
    * @param glide how long the formants take to reach the new position, 0 jumps there at once
    * @param fade how long the levels take
    */
-  move(time: number, { formants, levels }: Mouth, glide: number, fade = QUICK) {
+  move(time: number, mouth: Mouth, glide: number, fade = QUICK) {
+    const formants = [...mouth.formants, TOP_FORMANT];
+    const levels = [...mouth.levels, mouth.levels[2]];
     this.resonances.forEach(({ frequency, level }, index) => {
       let target = formants[index] * this.voice.formantScale;
       // Nothing can be heard below the pitch, so a hum has to move up with it.
